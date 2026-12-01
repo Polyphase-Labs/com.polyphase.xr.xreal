@@ -1,0 +1,26 @@
+{
+    "name": "com.polyphase.xr.xreal",
+    "displayName": "XREAL Head Tracking",
+    "author": "Justin Jaro",
+    "description": "Head tracking and stereo 3D for XREAL One-series glasses (One, One Pro, 1S). Adds the XrealHead3D node, which turns with the wearer's head, and an Xreal table for Lua. Works on Android and, with the glasses plugged into the computer, in the editor on Windows and Linux.",
+    "version": "0.1.0",
+    "tags": ["xr", "xreal", "ar", "head tracking", "stereo", "3d", "android"],
+    "native": {
+        "target": "engine",
+        "sourceDir": "Source",
+        "binaryName": "com.polyphase.xr.xreal",
+        "entrySymbol": "PolyphasePlugin_GetDesc",
+        "apiVersion": 9,
+        "extraDefines": ["XREAL_ENGINE_STEREO=1"]
+    },
+    "nativePerPlatform": {
+        "Windows": {
+            "extraLibs": ["Ws2_32.lib"]
+        },
+        "Linux": {},
+        "Android": {},
+        "GameCube": {},
+        "Wii": {},
+        "3DS": {}
+    }
+}
