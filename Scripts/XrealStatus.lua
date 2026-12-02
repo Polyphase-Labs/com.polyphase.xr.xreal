@@ -2,8 +2,19 @@
 -- setting up, and worth leaving in a debug build.
 --
 -- Recenter: R on a keyboard, A on a gamepad, or a tap on the phone screen.
+--
+-- Tick ShowCamera to add a second line for the camera connection. It only reports on the
+-- camera; something else (XrealCameraView, or a call to Xreal.StartCamera) has to start it.
 
-XrealStatus = {}
+XrealStatus = {
+    ShowCamera = false,
+}
+
+function XrealStatus:GatherProperties()
+    return {
+        { name = "ShowCamera", type = DatumType.Bool },
+    }
+end
 
 function XrealStatus:Start()
     self.wasTouching = false
@@ -24,12 +35,20 @@ function XrealStatus:Tick(deltaTime)
         Xreal.Recenter()
     end
 
+    local line
     if Xreal.IsTracking() then
         local yaw, pitch, roll = Xreal.GetAngles()
-        self:SetText(string.format(
+        line = string.format(
             "Tracking   yaw %.0f   pitch %.0f   roll %.0f   %d readings/s",
-            yaw, pitch, roll, Xreal.GetSampleRate()))
+            yaw, pitch, roll, Xreal.GetSampleRate())
     else
-        self:SetText(Xreal.GetStatus())
+        line = Xreal.GetStatus()
     end
+
+    if self.ShowCamera then
+        line = line .. "\n" .. string.format(
+            "Camera: %s   %d frames/s", Xreal.GetCameraStatus(), Xreal.GetCameraFrameRate())
+    end
+
+    self:SetText(line)
 end
