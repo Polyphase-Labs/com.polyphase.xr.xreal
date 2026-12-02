@@ -1,25 +1,7 @@
 #include "Tracking/XrealLink.h"
-
-#if PLATFORM_WINDOWS || PLATFORM_LINUX || PLATFORM_ANDROID
-#define XREAL_HAS_SOCKETS 1
-#else
-#define XREAL_HAS_SOCKETS 0
-#endif
+#include "Tracking/XrealNet.h"
 
 #if XREAL_HAS_SOCKETS
-
-// Winsock has to come before anything that pulls in windows.h, or the old winsock.h it
-// includes by default clashes with this one.
-#if PLATFORM_WINDOWS
-#ifndef WIN32_LEAN_AND_MEAN
-#define WIN32_LEAN_AND_MEAN
-#endif
-#ifndef NOMINMAX
-#define NOMINMAX
-#endif
-#include <winsock2.h>
-#include <ws2tcpip.h>
-#endif
 
 #include "Log.h"
 
@@ -29,23 +11,6 @@
 #include <mutex>
 #include <thread>
 #include <vector>
-
-#if PLATFORM_WINDOWS
-typedef SOCKET SocketHandle;
-static const SocketHandle kNoSocket = INVALID_SOCKET;
-#else
-#include <arpa/inet.h>
-#include <errno.h>
-#include <fcntl.h>
-#include <netinet/in.h>
-#include <netinet/tcp.h>
-#include <sys/select.h>
-#include <sys/socket.h>
-#include <sys/time.h>
-#include <unistd.h>
-typedef int SocketHandle;
-static const SocketHandle kNoSocket = -1;
-#endif
 
 namespace
 {
@@ -61,19 +26,17 @@ namespace
     const int kSilenceLimitMs = 3500;
     const int kRetryDelayMs = 500;
 
-    std::mutex sMutex;              // guards sFusion, sStatus, sAxisSigns, sHostOverride
+    std::mutex sMutex;              // guards sFusion, sStatus, sAxisSigns, sHostOverride, sConnectedHost
     Xreal::Fusion sFusion;
     std::string sStatus = "Not started";
     float sAxisSigns[3] = { 1.0f, -1.0f, -1.0f };
     std::string sHostOverride;
+    std::string sConnectedHost;     // where the motion stream is coming from right now
 
     std::thread sThread;
     std::atomic<bool> sRunning(false);
     std::atomic<bool> sTracking(false);
     std::atomic<int> sSampleRate(0);
-#if PLATFORM_WINDOWS
-    bool sWinsockStarted = false;
-#endif
 
     void SetStatus(const std::string& status)
     {
@@ -85,30 +48,6 @@ namespace
         }
     }
 
-    void CloseSocket(SocketHandle s)
-    {
-        if (s == kNoSocket)
-        {
-            return;
-        }
-#if PLATFORM_WINDOWS
-        closesocket(s);
-#else
-        close(s);
-#endif
-    }
-
-    void SetBlocking(SocketHandle s, bool blocking)
-    {
-#if PLATFORM_WINDOWS
-        u_long mode = blocking ? 0 : 1;
-        ioctlsocket(s, FIONBIO, &mode);
-#else
-        const int flags = fcntl(s, F_GETFL, 0);
-        fcntl(s, F_SETFL, blocking ? (flags & ~O_NONBLOCK) : (flags | O_NONBLOCK));
-#endif
-    }
-
     // Sleeps in short steps so Stop() never waits long.
     void SleepWhileRunning(int ms)
     {
@@ -118,84 +57,8 @@ namespace
         }
     }
 
-    SocketHandle Connect(const char* host, std::string& outReason)
-    {
-        SocketHandle s = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
-        if (s == kNoSocket)
-        {
-            outReason = "Could not create a socket";
-            return kNoSocket;
-        }
-
-#if PLATFORM_ANDROID
-        // Only the glasses' own link-local addresses need tying to their network; a simulator
-        // on Wi-Fi or on the phone itself is reached the ordinary way.
-        if (strncmp(host, "169.254.", 8) == 0)
-        {
-            std::string prefix(host);
-            prefix.erase(prefix.find_last_of('.') + 1);
-            if (!XrealAndroid::BindSocketToGlasses(int(s), prefix.c_str(), outReason))
-            {
-                CloseSocket(s);
-                return kNoSocket;
-            }
-        }
-#endif
-
-        sockaddr_in address;
-        memset(&address, 0, sizeof(address));
-        address.sin_family = AF_INET;
-        address.sin_port = htons(kMotionPort);
-        if (inet_pton(AF_INET, host, &address.sin_addr) != 1)
-        {
-            outReason = std::string("Not a usable address: ") + host;
-            CloseSocket(s);
-            return kNoSocket;
-        }
-
-        // Connect without blocking so an unplugged cable costs a second and a half, not the
-        // system's own timeout of a minute or more.
-        SetBlocking(s, false);
-        connect(s, reinterpret_cast<sockaddr*>(&address), sizeof(address));
-
-        fd_set writable;
-        FD_ZERO(&writable);
-        FD_SET(s, &writable);
-        timeval timeout;
-        timeout.tv_sec = kConnectTimeoutMs / 1000;
-        timeout.tv_usec = (kConnectTimeoutMs % 1000) * 1000;
-        const int ready = select(int(s) + 1, nullptr, &writable, nullptr, &timeout);
-
-        int socketError = 0;
-#if PLATFORM_WINDOWS
-        int errorSize = sizeof(socketError);
-        getsockopt(s, SOL_SOCKET, SO_ERROR, reinterpret_cast<char*>(&socketError), &errorSize);
-#else
-        socklen_t errorSize = sizeof(socketError);
-        getsockopt(s, SOL_SOCKET, SO_ERROR, &socketError, &errorSize);
-#endif
-        if (ready <= 0 || socketError != 0)
-        {
-            outReason = "Glasses not found. Plug them in over USB-C";
-            CloseSocket(s);
-            return kNoSocket;
-        }
-
-        SetBlocking(s, true);
-#if PLATFORM_WINDOWS
-        DWORD readTimeout = kReadTimeoutMs;
-        setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast<const char*>(&readTimeout), sizeof(readTimeout));
-#else
-        timeval readTimeout;
-        readTimeout.tv_sec = kReadTimeoutMs / 1000;
-        readTimeout.tv_usec = (kReadTimeoutMs % 1000) * 1000;
-        setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &readTimeout, sizeof(readTimeout));
-#endif
-        return s;
-    }
-
     // Reads until the connection drops, goes silent, or Stop() is called.
-    void ReadStream(SocketHandle s)
+    void ReadStream(XrealNet::Socket s)
     {
         using Clock = std::chrono::steady_clock;
 
@@ -216,7 +79,7 @@ namespace
 
         while (sRunning.load())
         {
-            const int received = int(recv(s, reinterpret_cast<char*>(buffer.data()), int(buffer.size()), 0));
+            const int received = XrealNet::Receive(s, buffer.data(), int(buffer.size()));
             const Clock::time_point now = Clock::now();
 
             if (received == 0)
@@ -293,9 +156,9 @@ namespace
             {
                 hostIndex = 0;
             }
-            SocketHandle s = Connect(host.c_str(), reason);
+            const XrealNet::Socket s = XrealNet::Connect(host.c_str(), kMotionPort, kConnectTimeoutMs, kReadTimeoutMs, reason);
 
-            if (s == kNoSocket)
+            if (s == XrealNet::kNoSocket)
             {
                 // Only report after both addresses have been tried.
                 if (hostIndex == 0)
@@ -307,8 +170,16 @@ namespace
             }
 
             SetStatus("Connected, waiting for motion data");
+            {
+                std::lock_guard<std::mutex> lock(sMutex);
+                sConnectedHost = host;
+            }
             ReadStream(s);
-            CloseSocket(s);
+            {
+                std::lock_guard<std::mutex> lock(sMutex);
+                sConnectedHost.clear();
+            }
+            XrealNet::Close(s);
             SleepWhileRunning(kRetryDelayMs);
         }
     }
@@ -332,18 +203,11 @@ namespace XrealLink
         {
             sThread.join();
         }
-#if PLATFORM_WINDOWS
-        if (!sWinsockStarted)
+        if (!XrealNet::Startup())
         {
-            WSADATA data;
-            sWinsockStarted = (WSAStartup(MAKEWORD(2, 2), &data) == 0);
-            if (!sWinsockStarted)
-            {
-                SetStatus("Windows networking could not be started");
-                return;
-            }
+            SetStatus("Networking could not be started");
+            return;
         }
-#endif
         sRunning.store(true);
         SetStatus("Looking for the glasses");
         sThread = std::thread(ThreadMain);
@@ -351,18 +215,15 @@ namespace XrealLink
 
     void Stop()
     {
-        sRunning.store(false);
+        const bool wasRunning = sRunning.exchange(false);
         if (sThread.joinable())
         {
             sThread.join();
         }
-#if PLATFORM_WINDOWS
-        if (sWinsockStarted)
+        if (wasRunning)
         {
-            WSACleanup();
-            sWinsockStarted = false;
+            XrealNet::Cleanup();
         }
-#endif
         sTracking.store(false);
         std::lock_guard<std::mutex> lock(sMutex);
         sStatus = "Not started";
@@ -405,6 +266,12 @@ namespace XrealLink
         sHostOverride = host;
     }
 
+    std::string GetHost()
+    {
+        std::lock_guard<std::mutex> lock(sMutex);
+        return sConnectedHost;
+    }
+
     int GetSampleRate()
     {
         return sSampleRate.load();
@@ -430,6 +297,7 @@ namespace XrealLink
     void Recenter() {}
     void SetAxisSigns(float, float, float) {}
     void SetHost(const std::string&) {}
+    std::string GetHost() { return std::string(); }
     int GetSampleRate() { return 0; }
     std::string GetStatus() { return "XREAL glasses are not supported on this platform"; }
 }

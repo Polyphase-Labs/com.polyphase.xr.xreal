@@ -10,6 +10,7 @@
 #include "Plugins/PolyphaseEngineAPI.h"
 
 #include "Tracking/XrealLink.h"
+#include "Control/XrealControl.h"
 #include "Nodes/XrealHead3D.h"
 
 #if LUA_ENABLED
@@ -35,8 +36,9 @@ static int OnLoad(PolyphaseEngineAPI* api)
 
 static void OnUnload()
 {
-    // The tracking thread runs code from this module, so it has to be gone before the editor
-    // unloads the module for a hot reload.
+    // The background threads run code from this module, so they have to be gone before the
+    // editor unloads the module for a hot reload.
+    XrealControl::Shutdown();
     XrealLink::Stop();
 
     if (sEngineAPI != nullptr && sEngineAPI->LogDebug != nullptr)

@@ -1,6 +1,6 @@
 @echo off
 rem Builds and runs the standalone tests with Visual Studio's compiler. No engine needed.
-rem   1. the stream parser and orientation maths
+rem   1. the stream parser, the orientation maths and the control message format
 rem   2. the connection code, against Tools\xreal-simulator.py (needs Python on the PATH)
 setlocal
 set "HERE=%~dp0"
@@ -21,6 +21,7 @@ cl /nologo /std:c++17 /EHsc /W3 /I "%HERE%..\Source" ^
    "%HERE%TrackingTest.cpp" ^
    "%HERE%..\Source\Tracking\XrealProtocol.cpp" ^
    "%HERE%..\Source\Tracking\XrealFusion.cpp" ^
+   "%HERE%..\Source\Control\XrealControlProtocol.cpp" ^
    /Fo"%OUT%\\" /Fe"%OUT%\TrackingTest.exe"
 if errorlevel 1 exit /b 1
 
@@ -30,6 +31,9 @@ if errorlevel 1 exit /b 1
 cl /nologo /std:c++17 /EHsc /W3 /DPLATFORM_WINDOWS=1 /I "%HERE%Stubs" /I "%HERE%..\Source" ^
    "%HERE%LinkTest.cpp" ^
    "%HERE%..\Source\Tracking\XrealLink.cpp" ^
+   "%HERE%..\Source\Tracking\XrealNet.cpp" ^
+   "%HERE%..\Source\Control\XrealControl.cpp" ^
+   "%HERE%..\Source\Control\XrealControlProtocol.cpp" ^
    "%HERE%..\Source\Tracking\XrealProtocol.cpp" ^
    "%HERE%..\Source\Tracking\XrealFusion.cpp" ^
    /Fo"%OUT%\\" /Fe"%OUT%\LinkTest.exe" /link Ws2_32.lib

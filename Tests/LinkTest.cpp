@@ -1,6 +1,7 @@
 // Checks the real connection code against the simulator: start Tools/xreal-simulator.py, then
 // run this. Tests/run-tests.bat does both. No engine needed.
 
+#include "Control/XrealControl.h"
 #include "Tracking/XrealLink.h"
 
 #include <chrono>
@@ -58,6 +59,29 @@ int main()
     XrealLink::Recenter();
     Wait(20);
     CHECK(fabsf(Xreal::ToAngles(XrealLink::GetView()).mYaw) < 0.1f);
+
+    // The control connection: ask what mode the glasses are in, switch to Full SBS and back.
+    CHECK(XrealControl::GetInputMode() == -1);
+    XrealControl::Refresh();
+    for (int i = 0; i < 40 && XrealControl::GetEdidIndex() < 0; ++i) Wait(100);
+    CHECK(XrealControl::GetInputMode() == 0);
+    CHECK(XrealControl::GetEdidIndex() == 29);
+
+    XrealControl::SetFullSbs(true);
+    for (int i = 0; i < 80 && XrealControl::GetEdidIndex() != 5; ++i) Wait(100);
+    CHECK(XrealControl::GetInputMode() == 1);
+    CHECK(XrealControl::GetEdidIndex() == 5);
+    printf("control: %s\n", XrealControl::GetStatus().c_str());
+
+    XrealControl::SetFullSbs(false);
+    for (int i = 0; i < 80 && XrealControl::GetEdidIndex() != 29; ++i) Wait(100);
+    CHECK(XrealControl::GetInputMode() == 0);
+    CHECK(XrealControl::GetEdidIndex() == 29);
+
+    XrealControl::SetBrightness(42);  // out of range, so it is clamped to 9
+    for (int i = 0; i < 40 && XrealControl::GetBrightness() != 9; ++i) Wait(100);
+    CHECK(XrealControl::GetBrightness() == 9);
+    XrealControl::Shutdown();
 
     // An address with nothing listening: tracking must stop and the status must say why.
     XrealLink::Stop();

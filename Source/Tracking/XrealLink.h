@@ -41,20 +41,13 @@ namespace XrealLink
     // back to the glasses. Takes effect at the next connection attempt.
     void SetHost(const std::string& host);
 
+    // The address the motion stream is arriving from, empty when there is none. The control
+    // connection uses it to reach the same glasses.
+    std::string GetHost();
+
     // Motion readings received in the last full second, about 1000 when healthy.
     int GetSampleRate();
 
     // One line for people: what the link is doing or what went wrong.
     std::string GetStatus();
 }
-
-#if PLATFORM_ANDROID
-namespace XrealAndroid
-{
-    // Android keeps each network's traffic apart, so a socket has to be tied to the glasses'
-    // USB network before it can reach them. Returns false with a reason when no such network
-    // is present. hostPrefix is the first three parts of the address being dialled, e.g.
-    // "169.254.2.".
-    bool BindSocketToGlasses(int socketFd, const char* hostPrefix, std::string& outReason);
-}
-#endif

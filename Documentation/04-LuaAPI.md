@@ -91,6 +91,47 @@ Distance between the eyes in world units. 0.064 for a scene in metres.
 
 Distance at which things appear at the depth of the glasses' screen.
 
+## Asking the glasses to do things
+
+These go to the glasses over a second connection. They need the glasses to be
+connected, and they are sent in the background, so the result shows up a moment
+after the call returns.
+
+### `Xreal.SetGlassesFullSbs(on)`
+
+`true` switches the glasses to Full SBS (3840x1080). `false` switches them back
+to 2D. The picture goes black for a couple of seconds while they change over.
+There is no request for Half SBS.
+
+### `Xreal.SetGlassesBrightness(level)`
+
+0 is dimmest, 9 is brightest. Values outside that are clamped.
+
+### `Xreal.RefreshGlassesMode()`
+
+Asks the glasses what mode they are in. Read the answer with `GetGlassesMode()`
+a moment later.
+
+### `Xreal.GetGlassesMode()`
+
+Returns two numbers, `mode, format`. Each is -1 until the glasses have answered.
+
+| mode | Meaning |
+|---|---|
+| 0 | 2D |
+| 1 | Full SBS |
+
+`format` is the picture format the glasses are offering. On a 1S, 29 is
+1920x1200 and 5 is 3840x1080. Other values exist and are not all identified. The
+addon writes both numbers to the log each time it reads them, which is how the
+unknown ones can be worked out: set a mode in the glasses' menu, call
+`RefreshGlassesMode()`, and look at the log.
+
+### `Xreal.GetControlStatus()`
+
+One line saying how the last request went, for example `Done: set 3D mode` or
+`The glasses refused to set 3D mode (status 10001)`.
+
 ## Node methods
 
 An `XrealHead3D` node has every `Node3D` method plus two of its own:

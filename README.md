@@ -51,7 +51,8 @@ end
 ## Stereo 3D
 
 Tick **Stereo 3D** on the node, switch the glasses to 3D in their own menu, and
-wait a few seconds for the picture to come back.
+wait a few seconds for the picture to come back. For Full SBS the addon can do
+the switching for you.
 
 Use the glasses' **Half SBS** mode with a phone. Full SBS needs a 3840x1080
 picture, which Pixel phones cannot send, and it does not line up when the phone
@@ -91,8 +92,9 @@ left and right and nods.
 - Heading drifts slowly. Pitch and roll do not, because gravity corrects them.
 - XREAL does not publish the format this reads. A firmware update to the glasses
   could break tracking until the addon is updated.
-- It only listens to the glasses. It cannot change their brightness or switch
-  them into 3D mode for you.
+- It can switch the glasses to Full SBS and back, and set their brightness. It
+  cannot select Half SBS, which is the 3D mode phones need. Nobody has found the
+  request for that yet, so it stays a menu choice.
 
 ## Credits
 

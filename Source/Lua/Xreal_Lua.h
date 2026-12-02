@@ -50,6 +50,16 @@ struct XrealHead3D_Lua
 //   Xreal.GetEyeSeparation()
 //   Xreal.SetConvergence(n)      world units to the depth of the glasses' virtual screen
 //   Xreal.GetConvergence()
+//
+// Asking the glasses to do things. These need the glasses connected and are sent in the
+// background, so the result shows up a moment later:
+//
+//   Xreal.SetGlassesFullSbs(on)  true = Full SBS (3840x1080), false = 2D. Half SBS has no
+//                                known request and stays a menu choice.
+//   Xreal.SetGlassesBrightness(n)   0 to 9
+//   Xreal.RefreshGlassesMode()   ask the glasses what mode they are in
+//   Xreal.GetGlassesMode()       3D mode, picture format; -1 each until known
+//   Xreal.GetControlStatus()     how the last request went
 struct Xreal_Lua
 {
     static int IsSupported(lua_State* L);
@@ -70,6 +80,11 @@ struct Xreal_Lua
     static int GetEyeSeparation(lua_State* L);
     static int SetConvergence(lua_State* L);
     static int GetConvergence(lua_State* L);
+    static int SetGlassesFullSbs(lua_State* L);
+    static int SetGlassesBrightness(lua_State* L);
+    static int RefreshGlassesMode(lua_State* L);
+    static int GetGlassesMode(lua_State* L);
+    static int GetControlStatus(lua_State* L);
 
     static void Bind();
 };

@@ -1,7 +1,8 @@
 // Standalone checks for the stream parser and the orientation maths. No engine needed.
 // Build and run with Tests/run-tests.bat (Visual Studio) or:
-//   g++ -std=c++17 -I Source Tests/TrackingTest.cpp Source/Tracking/XrealProtocol.cpp Source/Tracking/XrealFusion.cpp -o TrackingTest
+//   g++ -std=c++17 -I Source Tests/TrackingTest.cpp Source/Tracking/XrealProtocol.cpp Source/Tracking/XrealFusion.cpp Source/Control/XrealControlProtocol.cpp -o TrackingTest
 
+#include "Control/XrealControlProtocol.h"
 #include "Tracking/XrealFusion.h"
 #include "Tracking/XrealProtocol.h"
 
@@ -258,8 +259,73 @@ static void TestAnglesRoundTrip()
     CHECK_NEAR(out.mRoll, in.mRoll, 1e-4);
 }
 
+static void TestControlRequestsMatchTheGlasses()
+{
+    // This exact sequence switched a real 1S to Full SBS.
+    const uint8_t setSbs[] = { 0x28, 0x22, 0x00, 0x00, 0x00, 0x08, 0x80, 0x00, 0x00, 0x02, 0x1a, 0x02, 0x08, 0x01 };
+    const std::vector<uint8_t> built = BuildRequest(kSetInputMode, 2, true, 1);
+    CHECK(built.size() == sizeof(setSbs));
+    CHECK(built.size() == sizeof(setSbs) && memcmp(built.data(), setSbs, sizeof(setSbs)) == 0);
+
+    const uint8_t getMode[] = { 0x28, 0x21, 0x00, 0x00, 0x00, 0x06, 0x80, 0x00, 0x00, 0x01, 0x18, 0x00 };
+    const std::vector<uint8_t> getter = BuildRequest(kGetInputMode, 1, false, 0);
+    CHECK(getter.size() == sizeof(getMode) && memcmp(getter.data(), getMode, sizeof(getMode)) == 0);
+}
+
+static void TestControlRepliesAreRead()
+{
+    // A temperature report nobody asked for, then the reply "value 1", then half of another frame.
+    const uint8_t stream[] = {
+        0x27, 0x8a, 0x00, 0x00, 0x00, 0x07, 0x1a, 0x05, 0x0d, 0x00, 0x00, 0x30, 0x42,
+        0x28, 0x21, 0x00, 0x00, 0x00, 0x08, 0x00, 0x00, 0x00, 0x07, 0x22, 0x02, 0x10, 0x01,
+        0x27, 0x2e, 0x00, 0x00, 0x00, 0x40, 0x01 };
+    size_t used = 0;
+    ControlReply reply = FindReply(stream, sizeof(stream), kGetInputMode, 7, used);
+    CHECK(reply.mFound);
+    CHECK(!reply.mRefused);
+    CHECK(reply.mValue == 1);
+    CHECK(used == 13 + 14);
+
+    // The same bytes are not a reply to a different request.
+    reply = FindReply(stream, sizeof(stream), kGetInputMode, 8, used);
+    CHECK(!reply.mFound);
+
+    // "22 00" is success, and also how the value 0 is sent.
+    const uint8_t done[] = { 0x28, 0x22, 0x00, 0x00, 0x00, 0x06, 0x00, 0x00, 0x00, 0x02, 0x22, 0x00 };
+    reply = FindReply(done, sizeof(done), kSetInputMode, 2, used);
+    CHECK(reply.mFound && !reply.mRefused && reply.mValue == 0);
+
+    // Status 10001: the glasses said no.
+    const uint8_t refused[] = { 0x28, 0x22, 0x00, 0x00, 0x00, 0x09, 0x00, 0x00, 0x00, 0x02, 0x22, 0x03, 0x08, 0x91, 0x4e };
+    reply = FindReply(refused, sizeof(refused), kSetInputMode, 2, used);
+    CHECK(reply.mFound && reply.mRefused && reply.mValue == 10001);
+
+    // Half a frame is left alone until the rest arrives.
+    reply = FindReply(done, 9, kSetInputMode, 2, used);
+    CHECK(!reply.mFound && used == 0);
+}
+
+static void TestOnlyKnownRequestsAreAllowed()
+{
+    CHECK(IsAllowed(kSetInputMode, true, 0));
+    CHECK(IsAllowed(kSetInputMode, true, 1));
+    CHECK(!IsAllowed(kSetInputMode, true, 2));     // no one knows what 2 does
+    CHECK(!IsAllowed(kSetInputMode, false, 0));
+    CHECK(IsAllowed(kSetBrightness, true, 9));
+    CHECK(!IsAllowed(kSetBrightness, true, 10));
+    CHECK(IsAllowed(kGetInputMode, false, 0));
+    CHECK(IsAllowed(kGetEdidIndex, false, 0));
+    CHECK(!IsAllowed(0x275F, true, 5));            // picture format setter: a wrong value restarts some models
+    CHECK(!IsAllowed(0x2732, false, 0));           // restart the glasses
+    CHECK(!IsAllowed(0x2733, false, 0));           // shut the glasses down
+    CHECK(!IsAllowed(0x2829, true, 1));            // scene mode: blanks the picture
+}
+
 int main()
 {
+    TestControlRequestsMatchTheGlasses();
+    TestControlRepliesAreRead();
+    TestOnlyKnownRequestsAreAllowed();
     TestParserReadsARecord();
     TestParserSurvivesSplitsAndJunk();
     TestParserIgnoresOtherRecords();

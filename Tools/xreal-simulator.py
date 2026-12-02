@@ -2,7 +2,8 @@
 """Pretends to be a pair of XREAL glasses, for working on a scene with none attached.
 
 It sends the same motion stream the glasses do (TCP port 52998, 134-byte records, about 1000 a
-second, in a 1S's sensor axes), moving an imaginary head in a slow look-around.
+second, in a 1S's sensor axes), moving an imaginary head in a slow look-around. It also answers
+on the control port (52999) the way a 1S does for the handful of requests the addon sends.
 
     python xreal-simulator.py                  look left and right 30 degrees, nod 10
     python xreal-simulator.py --yaw 0 --pitch 0   hold still
@@ -20,9 +21,11 @@ import argparse
 import math
 import socket
 import struct
+import threading
 import time
 
 PORT = 52998
+CONTROL_PORT = 52999
 GRAVITY = 9.80665
 BATCH = 10  # records per send; 10 ms of motion
 
@@ -69,6 +72,59 @@ def serve(client, args):
         time.sleep(BATCH / 1000.0)
 
 
+def read_exact(client, count):
+    data = b""
+    while len(data) < count:
+        chunk = client.recv(count - len(data))
+        if not chunk:
+            raise ConnectionError("closed")
+        data += chunk
+    return data
+
+
+def control_reply(state, message, body):
+    """The body a 1S sends back, without the transaction id. Unknown requests are refused."""
+    value = body[3] if body[:2] == b"\x1a\x02" and len(body) >= 4 else None
+    number = lambda n: b"\x22\x00" if n == 0 else bytes([0x22, 0x02, 0x10, n])
+    if message == 0x2821 and body == b"\x18\x00":
+        return number(state["mode"])
+    if message == 0x275E and body == b"\x18\x00":
+        return number(5 if state["mode"] == 1 else 29)
+    if message == 0x2822 and value in (0, 1):
+        state["mode"] = value
+        print("Glasses switched to " + ("Full SBS" if value else "2D"), flush=True)
+        return b"\x22\x00"
+    if message == 0x271C and value is not None and value <= 9:
+        state["brightness"] = value
+        print(f"Brightness set to {value}", flush=True)
+        return b"\x22\x00"
+    return b"\x22\x03\x08\x91\x4e"  # status 10001, refused
+
+
+def serve_control(bind):
+    state = {"mode": 0, "brightness": 5}
+    server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    server.bind((bind, CONTROL_PORT))
+    server.listen(4)
+    while True:
+        client, _ = server.accept()
+        try:
+            # Real glasses send things nobody asked for. One such frame first keeps the
+            # addon honest about skipping them.
+            client.sendall(struct.pack(">HI", 0x278A, 7) + b"\x1a\x05\x0d\x00\x00\x30\x42")
+            while True:
+                message, length = struct.unpack(">HI", read_exact(client, 6))
+                rest = read_exact(client, length)
+                transaction = struct.unpack(">I", rest[:4])[0] & 0x7FFFFFFF
+                reply = control_reply(state, message, rest[4:])
+                client.sendall(struct.pack(">HII", message, 4 + len(reply), transaction) + reply)
+        except (ConnectionError, OSError, struct.error):
+            pass
+        finally:
+            client.close()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--bind", default="127.0.0.1", help="address to listen on (default: this computer only)")
@@ -81,7 +137,8 @@ def main():
     server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     server.bind((args.bind, PORT))
     server.listen(1)
-    print(f"Simulated glasses listening on {args.bind}:{PORT}. Ctrl+C to stop.", flush=True)
+    threading.Thread(target=serve_control, args=(args.bind,), daemon=True).start()
+    print(f"Simulated glasses listening on {args.bind}:{PORT} and {CONTROL_PORT}. Ctrl+C to stop.", flush=True)
 
     while True:
         client, address = server.accept()

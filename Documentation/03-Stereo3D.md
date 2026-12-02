@@ -13,7 +13,30 @@ well, so text reads as a single line.
    It is easy to think they have frozen.
 
 The glasses forget 3D mode when they are unplugged, so you will do steps 2 and 3
-each time.
+each time, unless the addon does it for you.
+
+## Letting the addon switch the glasses
+
+Tick **Switch Glasses To 3D** on the node. When the scene starts and the glasses
+are connected, the addon asks them for Full SBS, and it puts them back to 2D
+when the scene stops.
+
+This only works for **Full SBS**, so **Half SBS** has to be unticked too. The
+request that selects Half SBS is not known. With Half SBS ticked the addon
+leaves the glasses alone and you pick the mode in their menu as before.
+
+So in practice:
+
+- From a computer, or a device that can send 3840x1080: untick Half SBS, tick
+  Switch Glasses To 3D, and it is automatic.
+- From a Pixel: leave Half SBS ticked and use the menu.
+
+The same thing from a script:
+
+```lua
+Xreal.SetGlassesFullSbs(true)     -- Full SBS
+Xreal.SetGlassesFullSbs(false)    -- back to 2D
+```
 
 ## Half SBS or Full SBS
 
@@ -27,6 +50,7 @@ one you pick.
 | Sharpness | Half the horizontal detail | Full |
 | Works when the phone mirrors its screen | Yes | No |
 | Works on Pixel phones | Yes | No, they cannot send 3840x1080 |
+| The addon can switch the glasses to it | No | Yes |
 
 **Half SBS** is the default because it is the one that works from a phone.
 Small text will look softer than it does in 2D. Make HUD text larger than you

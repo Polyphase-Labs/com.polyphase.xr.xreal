@@ -2,6 +2,7 @@
 
 #include "Tracking/XrealLink.h"
 #include "Stereo/XrealStereo.h"
+#include "Control/XrealControl.h"
 
 #include "Engine.h"
 #include "Log.h"
@@ -101,6 +102,7 @@ void XrealHead3D::GatherProperties(std::vector<Property>& outProps)
     outProps.push_back(Property(DatumType::Bool,  "Flip Roll",         this, &mFlipRoll,  1, HandlePropChange));
     outProps.push_back(Property(DatumType::Bool,  "Stereo 3D",         this, &mStereo,        1, HandlePropChange));
     outProps.push_back(Property(DatumType::Bool,  "Half SBS",          this, &mHalfSbs,       1, HandlePropChange));
+    outProps.push_back(Property(DatumType::Bool,  "Switch Glasses To 3D", this, &mSwitchGlasses));
     outProps.push_back(Property(DatumType::Float, "Eye Separation",    this, &mEyeSeparation, 1, HandlePropChange));
     outProps.push_back(Property(DatumType::Float, "Convergence",       this, &mConvergence,   1, HandlePropChange));
 }
@@ -129,7 +131,38 @@ void XrealHead3D::Stop()
     {
         XrealStereo::SetEnabled(false);
     }
+    // Leave the glasses the way they were found.
+    if (mSwitchedGlasses)
+    {
+        XrealControl::SetFullSbs(false);
+        mSwitchedGlasses = false;
+    }
+    mSwitchPending = false;
     Node3D::Stop();
+}
+
+void XrealHead3D::UpdateGlassesMode()
+{
+    // The request can only be sent once the glasses are connected, which may be some time
+    // after the scene starts.
+    if (!mSwitchPending || !XrealLink::IsTracking())
+    {
+        return;
+    }
+    mSwitchPending = false;
+
+    if (mHalfSbs)
+    {
+        // Nobody has found the request that selects Half SBS, so that one stays a menu job.
+        // Asking for the current mode still helps: the log then shows what Half SBS looks
+        // like from the glasses' side.
+        LogDebug("[XREAL] Half SBS has to be chosen in the glasses' own menu");
+        XrealControl::Refresh();
+        return;
+    }
+
+    XrealControl::SetFullSbs(true);
+    mSwitchedGlasses = true;
 }
 
 void XrealHead3D::Start()
@@ -137,6 +170,7 @@ void XrealHead3D::Start()
     Node3D::Start();
 
     ApplyStereo();
+    mSwitchPending = mStereo && mSwitchGlasses;
     ApplyAxisFlips();
     if (mAutoConnect)
     {
@@ -151,6 +185,7 @@ void XrealHead3D::Start()
 void XrealHead3D::Tick(float deltaTime)
 {
     Node3D::Tick(deltaTime);
+    UpdateGlassesMode();
     ApplyHeadRotation(deltaTime);
 }
 

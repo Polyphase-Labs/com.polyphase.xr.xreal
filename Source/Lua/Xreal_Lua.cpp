@@ -2,6 +2,7 @@
 
 #include "Tracking/XrealLink.h"
 #include "Stereo/XrealStereo.h"
+#include "Control/XrealControl.h"
 
 #include "LuaBindings/Node3d_Lua.h"
 #include "LuaBindings/LuaUtils.h"
@@ -156,6 +157,38 @@ int Xreal_Lua::GetConvergence(lua_State* L)
     return 1;
 }
 
+int Xreal_Lua::SetGlassesFullSbs(lua_State* L)
+{
+    luaL_checktype(L, 1, LUA_TBOOLEAN);
+    XrealControl::SetFullSbs(lua_toboolean(L, 1) != 0);
+    return 0;
+}
+
+int Xreal_Lua::SetGlassesBrightness(lua_State* L)
+{
+    XrealControl::SetBrightness(int(luaL_checkinteger(L, 1)));
+    return 0;
+}
+
+int Xreal_Lua::RefreshGlassesMode(lua_State* /*L*/)
+{
+    XrealControl::Refresh();
+    return 0;
+}
+
+int Xreal_Lua::GetGlassesMode(lua_State* L)
+{
+    lua_pushinteger(L, lua_Integer(XrealControl::GetInputMode()));
+    lua_pushinteger(L, lua_Integer(XrealControl::GetEdidIndex()));
+    return 2;
+}
+
+int Xreal_Lua::GetControlStatus(lua_State* L)
+{
+    lua_pushstring(L, XrealControl::GetStatus().c_str());
+    return 1;
+}
+
 void Xreal_Lua::Bind()
 {
     lua_State* L = GetLua();
@@ -182,6 +215,11 @@ void Xreal_Lua::Bind()
     REGISTER_TABLE_FUNC(L, tableIdx, GetEyeSeparation);
     REGISTER_TABLE_FUNC(L, tableIdx, SetConvergence);
     REGISTER_TABLE_FUNC(L, tableIdx, GetConvergence);
+    REGISTER_TABLE_FUNC(L, tableIdx, SetGlassesFullSbs);
+    REGISTER_TABLE_FUNC(L, tableIdx, SetGlassesBrightness);
+    REGISTER_TABLE_FUNC(L, tableIdx, RefreshGlassesMode);
+    REGISTER_TABLE_FUNC(L, tableIdx, GetGlassesMode);
+    REGISTER_TABLE_FUNC(L, tableIdx, GetControlStatus);
 
     lua_setglobal(L, "Xreal");
     OCT_ASSERT(lua_gettop(L) == startTop);

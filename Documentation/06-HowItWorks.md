@@ -80,6 +80,32 @@ finds that network by looking for one with a `169.254.x.x` address and binds
 the socket to it with `android_setsocknetwork`. That is why the app needs the
 `ACCESS_NETWORK_STATE` and `INTERNET` permissions.
 
+## Talking back to the glasses
+
+Port 52999 is the glasses' control connection. Requests and replies are small
+framed messages, described at the top of `Source/Control/XrealControlProtocol.h`.
+
+The glasses understand a long list of requests. Some of them restart the
+glasses, wipe their storage or begin a firmware update, and a wrong value for
+the picture format has restarted at least one other XREAL model. So the addon
+keeps an allow-list, `Xreal::IsAllowed`, and everything is checked against it
+immediately before sending. It contains four requests:
+
+| Request | Values |
+|---|---|
+| Read the 3D mode | |
+| Read the picture format | |
+| Set the 3D mode | 0 (2D) or 1 (Full SBS) |
+| Set brightness | 0 to 9 |
+
+All four were confirmed on a 1S by other people before they were added. To add
+one, add it to the list, add a test, and try it on your own glasses first.
+
+`XrealControl.cpp` owns a background thread with a queue. Each request opens a
+connection, sends, waits for the matching reply and closes. The glasses also
+send frames nobody asked for on this port (button presses, temperatures) and
+those are skipped.
+
 ## Stereo
 
 The addon does not draw anything. `Source/Stereo/XrealStereo.cpp` passes the
@@ -96,8 +122,12 @@ Source/
   Tracking/
     XrealProtocol.h/.cpp      turns bytes into motion readings
     XrealFusion.h/.cpp        turns readings into an orientation
-    XrealLink.h/.cpp          the connection and its thread
+    XrealLink.h/.cpp          the motion connection and its thread
+    XrealNet.h/.cpp           sockets, the same on every platform
     XrealNetwork_Android.cpp  finds the glasses' network on Android
+  Control/
+    XrealControlProtocol.h/.cpp  builds requests, reads replies, the allow-list
+    XrealControl.h/.cpp          the control connection and its thread
   Stereo/
     XrealStereo.h/.cpp        stereo settings, passed to the engine
   Nodes/
@@ -112,8 +142,8 @@ Tests/
   run-tests.bat
 ```
 
-`XrealProtocol` and `XrealFusion` do not include any engine headers, so they
-build and test on their own.
+`XrealProtocol`, `XrealFusion` and `XrealControlProtocol` do not include any
+engine headers, so they build and test on their own.
 
 ## Tests
 
@@ -127,10 +157,13 @@ programs. Neither needs the engine.
 - `TrackingTest` feeds made-up records and readings through the parser and the
   filter and checks the angles that come out, including the awkward cases: a
   stream joined halfway through a record, a stall, a clock that jumps backwards,
-  a shake that is not gravity.
+  a shake that is not gravity. It also checks that control requests come out
+  byte for byte as the ones known to work, and that the allow-list refuses
+  everything else.
 - `LinkTest` starts the simulator and runs the real socket code against it. It
   checks that tracking starts, that the angles move the way the simulator moved
-  them, and that the status says so when nothing is listening.
+  them, that the glasses can be switched to Full SBS and back, and that the
+  status says so when nothing is listening.
 
 ## Porting to other glasses
 

@@ -35,6 +35,7 @@ public:
 protected:
     void ApplyAxisFlips();
     void ApplyStereo();
+    void UpdateGlassesMode();
     void ApplyHeadRotation(float deltaTime);
 
     bool mAutoConnect = true;       // start looking for the glasses when the scene starts
@@ -50,8 +51,11 @@ protected:
 
     bool mStereo = false;           // draw side by side for the glasses' 3D mode
     bool mHalfSbs = true;           // the glasses' Half SBS mode; off is Full SBS
+    bool mSwitchGlasses = false;    // ask the glasses for Full SBS when stereo starts
     float mEyeSeparation = 0.064f;  // world units between the eyes
     float mConvergence = 3.0f;      // world units to the depth of the virtual screen
 
     bool mHasApplied = false;
+    bool mSwitchPending = false;    // waiting for the glasses to connect before asking
+    bool mSwitchedGlasses = false;  // the glasses were put into 3D by this node
 };

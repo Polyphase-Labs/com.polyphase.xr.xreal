@@ -62,6 +62,18 @@ picture. Use Half SBS.
   which shifts the picture off centre.
 - Full SBS does not work with a mirrored phone screen at all.
 
+## Switch Glasses To 3D does nothing
+
+- It only switches to Full SBS. With **Half SBS** ticked it leaves the glasses
+  alone.
+- It waits for the glasses to connect. Check the status says Tracking.
+- `Xreal.GetControlStatus()` says how the request went.
+
+## The picture never comes back after switching to Full SBS
+
+The phone or computer cannot send a 3840x1080 picture. Unplug the glasses and
+plug them back in. They always start in 2D.
+
 ## The 3D is tiring to look at
 
 Lower **Eye Separation**, then raise **Convergence**. See
