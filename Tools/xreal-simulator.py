@@ -102,6 +102,9 @@ def control_reply(state, message, body):
         state["brightness"] = value
         print(f"Brightness set to {value}", flush=True)
         return b"\x22\x00"
+    if message in (0x273F, 0x2745) and body == b"\x18\x00":
+        print("Camera " + ("prepared" if message == 0x273F else "start requested"), flush=True)
+        return b"\x22\x00"
     return b"\x22\x03\x08\x91\x4e"  # status 10001, refused
 
 

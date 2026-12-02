@@ -65,6 +65,8 @@ namespace
         case Xreal::kGetEdidIndex:  return "read picture format";
         case Xreal::kGetInputMode:  return "read 3D mode";
         case Xreal::kSetInputMode:  return "set 3D mode";
+        case Xreal::kCameraCreate:  return "prepare the camera";
+        case Xreal::kCameraStart:   return "start the camera";
         default:                    return "request";
         }
     }
@@ -252,6 +254,12 @@ namespace XrealControl
         Enqueue(Xreal::kSetBrightness, true, uint32_t(level));
     }
 
+    void RequestCameraStart()
+    {
+        Enqueue(Xreal::kCameraCreate, false, 0);
+        Enqueue(Xreal::kCameraStart, false, 0);
+    }
+
     std::string GetStatus()
     {
         std::lock_guard<std::mutex> lock(sMutex);
@@ -285,6 +293,7 @@ namespace XrealControl
     void Refresh() {}
     void SetFullSbs(bool) {}
     void SetBrightness(int) {}
+    void RequestCameraStart() {}
     std::string GetStatus() { return "XREAL glasses are not supported on this platform"; }
     void Shutdown() {}
 }

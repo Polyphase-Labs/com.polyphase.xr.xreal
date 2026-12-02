@@ -31,6 +31,12 @@ namespace XrealControl
     // 0 (dimmest) to 9.
     void SetBrightness(int level);
 
+    // Asks the glasses to start sending their tracking camera's picture. Experimental. These
+    // two requests were answered on a 1S, but the glasses then sent only four frames, and on
+    // one occasion stopped answering on this connection until they were replugged. Nothing
+    // here is permanent: unplugging the glasses puts them back as they were.
+    void RequestCameraStart();
+
     // One line saying how the last request went.
     std::string GetStatus();
 

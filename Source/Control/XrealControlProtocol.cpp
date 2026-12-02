@@ -81,6 +81,8 @@ namespace Xreal
         {
         case kGetEdidIndex:
         case kGetInputMode:
+        case kCameraCreate:
+        case kCameraStart:
             return !hasValue;
         case kSetBrightness:
             return hasValue && value <= 9;

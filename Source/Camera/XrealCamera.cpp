@@ -10,6 +10,7 @@
 
 #include <atomic>
 #include <chrono>
+#include <cstdio>
 #include <mutex>
 #include <thread>
 
@@ -60,7 +61,9 @@ namespace
 
         Clock::time_point rateWindow = Clock::now();
         int framesThisWindow = 0;
+        int bytesThisWindow = 0;
         bool announced = false;
+        bool dumped = false;
 
         while (sRunning.load())
         {
@@ -68,6 +71,24 @@ namespace
             if (received == 0)
             {
                 break;
+            }
+
+            if (received > 0)
+            {
+                bytesThisWindow += received;
+                if (!dumped)
+                {
+                    // Written once per connection. If the glasses send a layout this addon does
+                    // not know, these bytes are what is needed to work it out.
+                    dumped = true;
+                    char hex[3 * 64 + 1] = {};
+                    const int shown = (received < 64) ? received : 64;
+                    for (int i = 0; i < shown; ++i)
+                    {
+                        snprintf(hex + i * 3, 4, "%02x ", buffer[size_t(i)]);
+                    }
+                    LogDebug("[XREAL] Camera: first bytes: %s", hex);
+                }
             }
 
             if (received > 0 && parser.Feed(buffer.data(), size_t(received), frame))
@@ -89,12 +110,22 @@ namespace
             if (now - rateWindow >= std::chrono::seconds(1))
             {
                 sFrameRate.store(framesThisWindow);
-                if (framesThisWindow == 0 && announced)
+                if (framesThisWindow == 0)
                 {
                     announced = false;
-                    SetStatus("Connected, no picture. The glasses send it only in Anchor mode");
+                    if (bytesThisWindow > 0)
+                    {
+                        // Something is coming, just not frames in the known layout.
+                        SetStatus("Connected, receiving " + std::to_string(bytesThisWindow / 1024) +
+                            " KB/s that is not a picture this addon understands");
+                    }
+                    else
+                    {
+                        SetStatus("Connected, nothing arriving");
+                    }
                 }
                 framesThisWindow = 0;
+                bytesThisWindow = 0;
                 rateWindow = now;
             }
 
@@ -129,7 +160,7 @@ namespace
                 continue;
             }
 
-            SetStatus("Connected, no picture. The glasses send it only in Anchor mode");
+            SetStatus("Connected, nothing arriving");
             ReadFrames(socket);
             XrealNet::Close(socket);
             SleepWhileRunning(kRetryDelayMs);

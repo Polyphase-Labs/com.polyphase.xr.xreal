@@ -69,6 +69,8 @@ struct XrealHead3D_Lua
 //   Xreal.GetCameraTexture()     a Texture, or nil until the first frame arrives
 //   Xreal.GetCameraFrameRate()   frames in the last second
 //   Xreal.GetCameraStatus()      what the camera connection is doing
+//   Xreal.RequestCameraStart()   ask the glasses to start the camera. Experimental: see
+//                                XrealControl.h for what is known to go wrong
 struct Xreal_Lua
 {
     static int IsSupported(lua_State* L);
@@ -99,6 +101,7 @@ struct Xreal_Lua
     static int GetCameraTexture(lua_State* L);
     static int GetCameraFrameRate(lua_State* L);
     static int GetCameraStatus(lua_State* L);
+    static int RequestCameraStart(lua_State* L);
 
     static void Bind();
 };

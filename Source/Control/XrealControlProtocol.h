@@ -32,6 +32,8 @@ namespace Xreal
     enum ControlMessage : uint16_t
     {
         kSetBrightness = 0x271C,   // 10012, 0 to 9
+        kCameraCreate = 0x273F,    // 10047, sent before kCameraStart
+        kCameraStart = 0x2745,     // 10053, asks for the tracking camera's picture
         kGetEdidIndex = 0x275E,    // 10078, which picture format the glasses are offering
         kGetInputMode = 0x2821,    // 10273
         kSetInputMode = 0x2822,    // 10274, 0 = 2D, 1 = Full SBS

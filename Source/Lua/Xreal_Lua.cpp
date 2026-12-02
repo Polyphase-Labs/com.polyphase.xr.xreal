@@ -237,6 +237,12 @@ int Xreal_Lua::GetCameraStatus(lua_State* L)
     return 1;
 }
 
+int Xreal_Lua::RequestCameraStart(lua_State* /*L*/)
+{
+    XrealControl::RequestCameraStart();
+    return 0;
+}
+
 void Xreal_Lua::Bind()
 {
     lua_State* L = GetLua();
@@ -273,6 +279,7 @@ void Xreal_Lua::Bind()
     REGISTER_TABLE_FUNC(L, tableIdx, GetCameraTexture);
     REGISTER_TABLE_FUNC(L, tableIdx, GetCameraFrameRate);
     REGISTER_TABLE_FUNC(L, tableIdx, GetCameraStatus);
+    REGISTER_TABLE_FUNC(L, tableIdx, RequestCameraStart);
 
     lua_setglobal(L, "Xreal");
     OCT_ASSERT(lua_gettop(L) == startTop);

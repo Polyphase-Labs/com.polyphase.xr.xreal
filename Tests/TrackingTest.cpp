@@ -316,6 +316,10 @@ static void TestOnlyKnownRequestsAreAllowed()
     CHECK(!IsAllowed(kSetBrightness, true, 10));
     CHECK(IsAllowed(kGetInputMode, false, 0));
     CHECK(IsAllowed(kGetEdidIndex, false, 0));
+    CHECK(IsAllowed(kCameraCreate, false, 0));
+    CHECK(IsAllowed(kCameraStart, false, 0));
+    CHECK(!IsAllowed(kCameraStart, true, 1));
+    CHECK(!IsAllowed(0x2746, false, 0));           // camera stop: only answered in a form this addon does not send
     CHECK(!IsAllowed(0x275F, true, 5));            // picture format setter: a wrong value restarts some models
     CHECK(!IsAllowed(0x2732, false, 0));           // restart the glasses
     CHECK(!IsAllowed(0x2733, false, 0));           // shut the glasses down
