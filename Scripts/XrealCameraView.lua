@@ -2,12 +2,15 @@
 --
 -- The picture is the small greyscale one from the glasses' tracking camera (504x378), which
 -- needs the XREAL Eye attached. The glasses only send it while they are in their own Anchor
--- mode. The Quad stays as it was until a picture arrives.
+-- mode. The Quad is hidden until a picture arrives.
 
 XrealCameraView = {}
 
 function XrealCameraView:Start()
     self.shown = false
+    -- Hidden until there is something to show, so a scene without the camera does not have
+    -- an empty box sitting in it.
+    self:SetVisible(false)
     if Xreal ~= nil then
         Xreal.StartCamera()
     end
@@ -23,6 +26,7 @@ function XrealCameraView:Tick(deltaTime)
     local texture = Xreal.GetCameraTexture()
     if texture ~= nil then
         self:SetTexture(texture)
+        self:SetVisible(true)
         self.shown = true
     end
 end

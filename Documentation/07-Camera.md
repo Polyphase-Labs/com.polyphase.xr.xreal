@@ -42,8 +42,7 @@ Add a `Quad` widget to your UI, size it 4:3, and set its Script to:
 Packages/com.polyphase.xr.xreal/XrealCameraView
 ```
 
-The quad keeps whatever it had until the first frame arrives, then shows the
-camera.
+The quad is hidden until the first frame arrives, then shows the camera.
 
 ## From Lua
 
