@@ -1,7 +1,8 @@
 // Standalone checks for the stream parser and the orientation maths. No engine needed.
 // Build and run with Tests/run-tests.bat (Visual Studio) or:
-//   g++ -std=c++17 -I Source Tests/TrackingTest.cpp Source/Tracking/XrealProtocol.cpp Source/Tracking/XrealFusion.cpp Source/Control/XrealControlProtocol.cpp -o TrackingTest
+//   g++ -std=c++17 -I Source Tests/TrackingTest.cpp Source/Tracking/XrealProtocol.cpp Source/Tracking/XrealFusion.cpp Source/Control/XrealControlProtocol.cpp Source/Camera/XrealCameraProtocol.cpp -o TrackingTest
 
+#include "Camera/XrealCameraProtocol.h"
 #include "Control/XrealControlProtocol.h"
 #include "Tracking/XrealFusion.h"
 #include "Tracking/XrealProtocol.h"
@@ -321,8 +322,73 @@ static void TestOnlyKnownRequestsAreAllowed()
     CHECK(!IsAllowed(0x2829, true, 1));            // scene mode: blanks the picture
 }
 
+static std::vector<uint8_t> MakeCameraPacket(uint32_t width, uint32_t height, uint32_t stride, uint8_t firstPixel)
+{
+    const uint32_t length = 320 - 6 + stride * height;
+    std::vector<uint8_t> p(6 + length, 0);
+    p[0] = 0x27; p[1] = 0x48;
+    p[2] = uint8_t(length >> 24); p[3] = uint8_t(length >> 16); p[4] = uint8_t(length >> 8); p[5] = uint8_t(length);
+    PutU32(p, 11, width);
+    PutU32(p, 15, height);
+    p[19] = uint8_t(stride); p[20] = uint8_t(stride >> 8);
+    PutU32(p, 23, 0x11223344);
+    for (uint32_t row = 0; row < height; ++row)
+    {
+        for (uint32_t x = 0; x < stride; ++x)
+        {
+            // Padding past the picture's width is 0xEE, which must never show up in a frame.
+            p[320 + row * stride + x] = (x < width) ? uint8_t(firstPixel + row + x) : 0xEE;
+        }
+    }
+    return p;
+}
+
+static void TestCameraFramesAreRead()
+{
+    CameraParser parser;
+    CameraFrame frame;
+    const std::vector<uint8_t> first = MakeCameraPacket(8, 4, 16, 10);
+    const std::vector<uint8_t> second = MakeCameraPacket(8, 4, 16, 100);
+
+    // Junk, a frame in two pieces, then another frame straight after it.
+    const uint8_t junk[] = { 0x00, 0x27, 0x48, 0xFF, 0xFF };
+    CHECK(!parser.Feed(junk, sizeof(junk), frame));
+    CHECK(!parser.Feed(first.data(), 100, frame));
+    CHECK(parser.Feed(first.data() + 100, first.size() - 100, frame));
+    CHECK(frame.mWidth == 8 && frame.mHeight == 4);
+    CHECK(frame.mGrey.size() == 32);
+    CHECK(frame.mGrey[0] == 10);
+    CHECK(frame.mGrey[8] == 11);            // the second row starts after 8 pixels, not 16
+    CHECK(frame.mGrey[31] == 10 + 3 + 7);
+    CHECK(frame.mTimestampNs == 0x11223344);
+    for (uint8_t value : frame.mGrey) CHECK(value != 0xEE);
+
+    // Two frames at once: the newest one wins.
+    std::vector<uint8_t> both = first;
+    both.insert(both.end(), second.begin(), second.end());
+    CHECK(parser.Feed(both.data(), both.size(), frame));
+    CHECK(frame.mGrey[0] == 100);
+}
+
+static void TestCameraRejectsNonsense()
+{
+    // A header that claims more rows than the packet holds must not be believed.
+    CameraParser parser;
+    CameraFrame frame;
+    std::vector<uint8_t> bad = MakeCameraPacket(8, 4, 16, 0);
+    PutU32(bad, 15, 4000);
+    CHECK(!parser.Feed(bad.data(), bad.size(), frame));
+
+    // And the parser carries on with the next good frame.
+    const std::vector<uint8_t> good = MakeCameraPacket(8, 4, 16, 50);
+    CHECK(parser.Feed(good.data(), good.size(), frame));
+    CHECK(frame.mGrey[0] == 50);
+}
+
 int main()
 {
+    TestCameraFramesAreRead();
+    TestCameraRejectsNonsense();
     TestControlRequestsMatchTheGlasses();
     TestControlRepliesAreRead();
     TestOnlyKnownRequestsAreAllowed();

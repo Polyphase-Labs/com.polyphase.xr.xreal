@@ -1,6 +1,7 @@
 // Checks the real connection code against the simulator: start Tools/xreal-simulator.py, then
 // run this. Tests/run-tests.bat does both. No engine needed.
 
+#include "Camera/XrealCamera.h"
 #include "Control/XrealControl.h"
 #include "Tracking/XrealLink.h"
 
@@ -8,6 +9,7 @@
 #include <cmath>
 #include <cstdio>
 #include <thread>
+#include <vector>
 
 static int sFailures = 0;
 
@@ -82,6 +84,37 @@ int main()
     for (int i = 0; i < 40 && XrealControl::GetBrightness() != 9; ++i) Wait(100);
     CHECK(XrealControl::GetBrightness() == 9);
     XrealControl::Shutdown();
+
+    // The camera: frames arrive at the size a 1S sends, and the row padding is left out.
+    {
+        std::vector<uint8_t> rgba;
+        uint32_t width = 0;
+        uint32_t height = 0;
+        CHECK(XrealCamera::GetFrame(0, rgba, width, height) == 0);
+        XrealCamera::Start();
+        uint64_t index = 0;
+        for (int i = 0; i < 50 && index == 0; ++i)
+        {
+            Wait(100);
+            index = XrealCamera::GetFrame(0, rgba, width, height);
+        }
+        CHECK(index > 0);
+        CHECK(width == 504 && height == 378);
+        CHECK(rgba.size() == size_t(504) * 378 * 4);
+        if (rgba.size() == size_t(504) * 378 * 4)
+        {
+            // The test pattern steps one grey level per pixel along a row and down a column.
+            CHECK(uint8_t(rgba[4] - rgba[0]) == 1);
+            CHECK(uint8_t(rgba[504 * 4] - rgba[0]) == 1);
+            CHECK(rgba[3] == 255);
+        }
+        Wait(1500);
+        const int fps = XrealCamera::GetFrameRate();
+        printf("camera: %s, %d frames a second\n", XrealCamera::GetStatus().c_str(), fps);
+        CHECK(fps >= 10 && fps <= 20);
+        CHECK(XrealCamera::GetFrame(index, rgba, width, height) > index);
+        XrealCamera::Stop();
+    }
 
     // An address with nothing listening: tracking must stop and the status must say why.
     XrealLink::Stop();

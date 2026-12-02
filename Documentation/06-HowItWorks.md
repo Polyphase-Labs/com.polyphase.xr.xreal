@@ -125,6 +125,10 @@ Source/
     XrealLink.h/.cpp          the motion connection and its thread
     XrealNet.h/.cpp           sockets, the same on every platform
     XrealNetwork_Android.cpp  finds the glasses' network on Android
+  Camera/
+    XrealCameraProtocol.h/.cpp   finds picture frames in the camera stream
+    XrealCamera.h/.cpp           the camera connection and its thread
+    XrealCameraTexture.h/.cpp    keeps an engine Texture showing the newest frame
   Control/
     XrealControlProtocol.h/.cpp  builds requests, reads replies, the allow-list
     XrealControl.h/.cpp          the control connection and its thread
@@ -134,6 +138,10 @@ Source/
     XrealHead3D.h/.cpp        the node
   Lua/
     Xreal_Lua.h/.cpp          the Xreal table and the node's methods
+Scripts/
+  XrealStatus.lua             a status line for a Text widget
+  XrealComfortMenu.lua        a 3D and recenter menu for a Text widget
+  XrealCameraView.lua         the camera on a Quad widget
 Tools/
   xreal-simulator.py          pretends to be the glasses
 Tests/
@@ -142,8 +150,9 @@ Tests/
   run-tests.bat
 ```
 
-`XrealProtocol`, `XrealFusion` and `XrealControlProtocol` do not include any
-engine headers, so they build and test on their own.
+`XrealProtocol`, `XrealFusion`, `XrealControlProtocol` and
+`XrealCameraProtocol` do not include any engine headers, so they build and test
+on their own.
 
 ## Tests
 

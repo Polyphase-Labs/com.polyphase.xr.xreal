@@ -3,6 +3,11 @@
 #include "Tracking/XrealLink.h"
 #include "Stereo/XrealStereo.h"
 #include "Control/XrealControl.h"
+#include "Camera/XrealCamera.h"
+#include "Camera/XrealCameraTexture.h"
+
+#include "LuaBindings/Asset_Lua.h"
+#include "Assets/Texture.h"
 
 #include "LuaBindings/Node3d_Lua.h"
 #include "LuaBindings/LuaUtils.h"
@@ -189,6 +194,49 @@ int Xreal_Lua::GetControlStatus(lua_State* L)
     return 1;
 }
 
+int Xreal_Lua::StartCamera(lua_State* /*L*/)
+{
+    XrealCamera::Start();
+    return 0;
+}
+
+int Xreal_Lua::StopCamera(lua_State* /*L*/)
+{
+    XrealCamera::Stop();
+    // Let go of the texture too. The engine frees temporary textures when play stops, and a
+    // reference kept past that would point at freed memory.
+    XrealCameraTexture::Release();
+    return 0;
+}
+
+int Xreal_Lua::GetCameraTexture(lua_State* L)
+{
+    // A real nil while there is no picture, so scripts can test for it. Asset_Lua::Create
+    // would hand back an empty asset wrapper, which is not nil and not a Texture either.
+    Texture* texture = XrealCameraTexture::Get();
+    if (texture == nullptr)
+    {
+        lua_pushnil(L);
+    }
+    else
+    {
+        Asset_Lua::Create(L, texture);
+    }
+    return 1;
+}
+
+int Xreal_Lua::GetCameraFrameRate(lua_State* L)
+{
+    lua_pushinteger(L, lua_Integer(XrealCamera::GetFrameRate()));
+    return 1;
+}
+
+int Xreal_Lua::GetCameraStatus(lua_State* L)
+{
+    lua_pushstring(L, XrealCamera::GetStatus().c_str());
+    return 1;
+}
+
 void Xreal_Lua::Bind()
 {
     lua_State* L = GetLua();
@@ -220,6 +268,11 @@ void Xreal_Lua::Bind()
     REGISTER_TABLE_FUNC(L, tableIdx, RefreshGlassesMode);
     REGISTER_TABLE_FUNC(L, tableIdx, GetGlassesMode);
     REGISTER_TABLE_FUNC(L, tableIdx, GetControlStatus);
+    REGISTER_TABLE_FUNC(L, tableIdx, StartCamera);
+    REGISTER_TABLE_FUNC(L, tableIdx, StopCamera);
+    REGISTER_TABLE_FUNC(L, tableIdx, GetCameraTexture);
+    REGISTER_TABLE_FUNC(L, tableIdx, GetCameraFrameRate);
+    REGISTER_TABLE_FUNC(L, tableIdx, GetCameraStatus);
 
     lua_setglobal(L, "Xreal");
     OCT_ASSERT(lua_gettop(L) == startTop);

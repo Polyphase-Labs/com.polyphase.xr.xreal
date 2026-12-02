@@ -60,6 +60,27 @@ is mirroring its screen.
 
 More in [Documentation/03-Stereo3D.md](Documentation/03-Stereo3D.md).
 
+## The camera
+
+With the XREAL Eye attached, the glasses' small greyscale tracking camera can be
+shown in a scene. Put a `Quad` widget in your UI and attach
+`Packages/com.polyphase.xr.xreal/XrealCameraView` to it.
+
+It is experimental and has not been tried on real glasses yet. The picture only
+arrives while the glasses are in their own Anchor mode. See
+[Documentation/07-Camera.md](Documentation/07-Camera.md).
+
+## Ready-made scripts
+
+In `Scripts/`, usable from any project as
+`Packages/com.polyphase.xr.xreal/<name>`:
+
+| Script | Attach to | What it does |
+|---|---|---|
+| `XrealStatus` | a Text widget | Shows what the tracking is doing. Tap, R or A recenters. |
+| `XrealComfortMenu` | a Text widget | A menu for 3D on/off, depth, screen distance and recenter. Start or Tab opens it. |
+| `XrealCameraView` | a Quad widget | Shows the glasses' camera. |
+
 ## Working without the glasses
 
 ```
@@ -73,7 +94,8 @@ Xreal.SetHost("127.0.0.1")
 ```
 
 The simulator sends the same data the glasses do, with a head that slowly looks
-left and right and nods.
+left and right and nods. It also answers the 3D switch and sends a test pattern
+as the camera picture.
 
 ## Documentation
 
@@ -85,6 +107,7 @@ left and right and nods.
 | [04-LuaAPI.md](Documentation/04-LuaAPI.md) | Every Lua function |
 | [05-Troubleshooting.md](Documentation/05-Troubleshooting.md) | What the status messages mean and what to try |
 | [06-HowItWorks.md](Documentation/06-HowItWorks.md) | The data format, the maths, the source layout, the tests |
+| [07-Camera.md](Documentation/07-Camera.md) | The glasses' camera: what it is, how to show it, what is not known |
 
 ## Limits
 

@@ -60,6 +60,15 @@ struct XrealHead3D_Lua
 //   Xreal.RefreshGlassesMode()   ask the glasses what mode they are in
 //   Xreal.GetGlassesMode()       3D mode, picture format; -1 each until known
 //   Xreal.GetControlStatus()     how the last request went
+//
+// The glasses' tracking camera, which needs the XREAL Eye attached and the glasses in their own
+// Anchor mode. Small and greyscale (504x378):
+//
+//   Xreal.StartCamera()          start listening for the picture
+//   Xreal.StopCamera()
+//   Xreal.GetCameraTexture()     a Texture, or nil until the first frame arrives
+//   Xreal.GetCameraFrameRate()   frames in the last second
+//   Xreal.GetCameraStatus()      what the camera connection is doing
 struct Xreal_Lua
 {
     static int IsSupported(lua_State* L);
@@ -85,6 +94,11 @@ struct Xreal_Lua
     static int RefreshGlassesMode(lua_State* L);
     static int GetGlassesMode(lua_State* L);
     static int GetControlStatus(lua_State* L);
+    static int StartCamera(lua_State* L);
+    static int StopCamera(lua_State* L);
+    static int GetCameraTexture(lua_State* L);
+    static int GetCameraFrameRate(lua_State* L);
+    static int GetCameraStatus(lua_State* L);
 
     static void Bind();
 };

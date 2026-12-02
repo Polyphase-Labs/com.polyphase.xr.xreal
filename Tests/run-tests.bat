@@ -22,6 +22,7 @@ cl /nologo /std:c++17 /EHsc /W3 /I "%HERE%..\Source" ^
    "%HERE%..\Source\Tracking\XrealProtocol.cpp" ^
    "%HERE%..\Source\Tracking\XrealFusion.cpp" ^
    "%HERE%..\Source\Control\XrealControlProtocol.cpp" ^
+   "%HERE%..\Source\Camera\XrealCameraProtocol.cpp" ^
    /Fo"%OUT%\\" /Fe"%OUT%\TrackingTest.exe"
 if errorlevel 1 exit /b 1
 
@@ -33,6 +34,8 @@ cl /nologo /std:c++17 /EHsc /W3 /DPLATFORM_WINDOWS=1 /I "%HERE%Stubs" /I "%HERE%
    "%HERE%..\Source\Tracking\XrealLink.cpp" ^
    "%HERE%..\Source\Tracking\XrealNet.cpp" ^
    "%HERE%..\Source\Control\XrealControl.cpp" ^
+   "%HERE%..\Source\Camera\XrealCamera.cpp" ^
+   "%HERE%..\Source\Camera\XrealCameraProtocol.cpp" ^
    "%HERE%..\Source\Control\XrealControlProtocol.cpp" ^
    "%HERE%..\Source\Tracking\XrealProtocol.cpp" ^
    "%HERE%..\Source\Tracking\XrealFusion.cpp" ^

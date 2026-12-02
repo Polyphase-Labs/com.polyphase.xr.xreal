@@ -11,6 +11,8 @@
 
 #include "Tracking/XrealLink.h"
 #include "Control/XrealControl.h"
+#include "Camera/XrealCamera.h"
+#include "Camera/XrealCameraTexture.h"
 #include "Nodes/XrealHead3D.h"
 
 #if LUA_ENABLED
@@ -38,6 +40,8 @@ static void OnUnload()
 {
     // The background threads run code from this module, so they have to be gone before the
     // editor unloads the module for a hot reload.
+    XrealCamera::Stop();
+    XrealCameraTexture::Release();
     XrealControl::Shutdown();
     XrealLink::Stop();
 
@@ -46,6 +50,11 @@ static void OnUnload()
         sEngineAPI->LogDebug("XREAL addon unloaded");
     }
     sEngineAPI = nullptr;
+}
+
+static void Tick(float /*deltaTime*/)
+{
+    XrealCameraTexture::Update();
 }
 
 static void RegisterTypes(void* /*nodeFactory*/)
@@ -73,6 +82,7 @@ static int FillDesc(PolyphasePluginDesc* desc)
     desc->pluginVersion = "0.1.0";
     desc->OnLoad = OnLoad;
     desc->OnUnload = OnUnload;
+    desc->Tick = Tick;
     desc->RegisterTypes = RegisterTypes;
     desc->RegisterScriptFuncs = RegisterScriptFuncs;
 #if EDITOR

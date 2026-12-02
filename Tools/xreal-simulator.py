@@ -3,7 +3,8 @@
 
 It sends the same motion stream the glasses do (TCP port 52998, 134-byte records, about 1000 a
 second, in a 1S's sensor axes), moving an imaginary head in a slow look-around. It also answers
-on the control port (52999) the way a 1S does for the handful of requests the addon sends.
+on the control port (52999) the way a 1S does for the handful of requests the addon sends, and
+sends a moving test pattern on the camera port (52997).
 
     python xreal-simulator.py                  look left and right 30 degrees, nod 10
     python xreal-simulator.py --yaw 0 --pitch 0   hold still
@@ -26,6 +27,9 @@ import time
 
 PORT = 52998
 CONTROL_PORT = 52999
+CAMERA_PORT = 52997
+CAMERA_WIDTH, CAMERA_HEIGHT, CAMERA_STRIDE = 504, 378, 512
+CAMERA_FPS = 15
 GRAVITY = 9.80665
 BATCH = 10  # records per send; 10 ms of motion
 
@@ -125,12 +129,51 @@ def serve_control(bind):
             client.close()
 
 
+def camera_frame(index):
+    """One frame as a 1S sends it: a 320-byte header area, then 512 bytes a row."""
+    packet = bytearray(6 + 0x0002F540)
+    struct.pack_into(">HI", packet, 0, 0x2748, 0x0002F540)
+    struct.pack_into("<IIH", packet, 11, CAMERA_WIDTH, CAMERA_HEIGHT, CAMERA_STRIDE)
+    struct.pack_into("<Q", packet, 23, index * 1_000_000_000 // CAMERA_FPS)
+    # Diagonal bands that slide along, so a viewer can tell the picture is live and the
+    # right way up. The 8 spare bytes at the end of each row are left at 255 to show up
+    # as a white stripe if a reader forgets the row is wider than the picture.
+    shift = (index * 4) % 256
+    band = bytes((x + shift) % 256 for x in range(CAMERA_WIDTH + CAMERA_HEIGHT))
+    for row in range(CAMERA_HEIGHT):
+        start = 320 + row * CAMERA_STRIDE
+        packet[start:start + CAMERA_WIDTH] = band[row:row + CAMERA_WIDTH]
+        packet[start + CAMERA_WIDTH:start + CAMERA_STRIDE] = b"\xff" * (CAMERA_STRIDE - CAMERA_WIDTH)
+    return bytes(packet)
+
+
+def serve_camera(bind):
+    server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    server.bind((bind, CAMERA_PORT))
+    server.listen(2)
+    while True:
+        client, _ = server.accept()
+        print("Camera viewer connected", flush=True)
+        try:
+            index = 0
+            while True:
+                client.sendall(camera_frame(index))
+                index += 1
+                time.sleep(1.0 / CAMERA_FPS)
+        except (ConnectionError, OSError):
+            pass
+        finally:
+            client.close()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--bind", default="127.0.0.1", help="address to listen on (default: this computer only)")
     parser.add_argument("--yaw", type=float, default=30.0, help="degrees to look left and right")
     parser.add_argument("--pitch", type=float, default=10.0, help="degrees to nod up and down")
     parser.add_argument("--period", type=float, default=6.0, help="seconds for one full look left and right")
+    parser.add_argument("--no-camera", action="store_true", help="behave like glasses with no XREAL Eye attached")
     args = parser.parse_args()
 
     server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -138,7 +181,9 @@ def main():
     server.bind((args.bind, PORT))
     server.listen(1)
     threading.Thread(target=serve_control, args=(args.bind,), daemon=True).start()
-    print(f"Simulated glasses listening on {args.bind}:{PORT} and {CONTROL_PORT}. Ctrl+C to stop.", flush=True)
+    if not args.no_camera:
+        threading.Thread(target=serve_camera, args=(args.bind,), daemon=True).start()
+    print(f"Simulated glasses listening on {args.bind}, ports {CAMERA_PORT} to {CONTROL_PORT}. Ctrl+C to stop.", flush=True)
 
     while True:
         client, address = server.accept()

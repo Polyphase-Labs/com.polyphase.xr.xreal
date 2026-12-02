@@ -96,6 +96,11 @@ A settings menu with a 3D toggle and a depth slider (eye separation from 0 to
 about 0.07) goes a long way. People differ in how much depth they find
 comfortable.
 
+There is one ready to use. Add a Text widget and set its Script to
+`Packages/com.polyphase.xr.xreal/XrealComfortMenu`. Start on a gamepad, or Tab,
+opens it. It has recenter, 3D on and off, Half or Full SBS, depth and screen
+distance. Copy it into your own project to restyle it.
+
 ## What is drawn per eye
 
 - Perspective cameras: yes.
