@@ -1,35 +1,38 @@
--- Shows the glasses' camera on the Quad widget this is attached to.
+-- Shows the glasses' camera on the Quad widget this is attached to. Needs the XREAL Eye.
 --
--- The picture is the small greyscale one from the glasses' tracking camera (504x378), which
--- needs the XREAL Eye attached. The glasses only send it while they are in their own Anchor
--- mode. The Quad is hidden until a picture arrives.
-
--- AskGlassesToStart is an experiment. With it ticked, if no picture has arrived a few seconds
--- after the glasses connect, the script asks them to start the camera, once. On the one pair
--- this was tried on, that produced four frames and then nothing, and once left the glasses not
--- answering requests until they were replugged.
+-- Colour (the default) uses the Eye's colour camera: 1280x720 video. It is Android only for
+-- now, because it relies on the phone's video decoder.
+--
+-- With Colour off it uses the small greyscale tracking camera instead. The glasses only send
+-- that one in short bursts, so it is of little use as a live view.
+--
+-- The Quad is transparent until a picture arrives.
 
 XrealCameraView = {
-    AskGlassesToStart = false,
+    Colour = true,
 }
-
-local WAIT_BEFORE_ASKING = 5.0
 
 function XrealCameraView:GatherProperties()
     return {
-        { name = "AskGlassesToStart", type = DatumType.Bool },
+        { name = "Colour", type = DatumType.Bool },
     }
 end
 
 function XrealCameraView:Start()
     self.shown = false
-    self.waited = 0
-    self.asked = false
-    -- Hidden until there is something to show, so a scene without the camera does not have
-    -- an empty box sitting in it.
-    self:SetVisible(false)
-    if Xreal ~= nil then
+    -- Not SetVisible(false): a hidden widget stops being ticked, and then this script would
+    -- never get to show it again.
+    self:SetOpacity(0)
+
+    if Xreal == nil then
+        return
+    end
+    self.usingColour = self.Colour and Xreal.HasColorCamera()
+    if self.usingColour then
+        Xreal.StartColorCamera()
+    else
         Xreal.StartCamera()
+        Xreal.RequestCameraStart()
     end
 end
 
@@ -43,22 +46,18 @@ function XrealCameraView:Tick(deltaTime)
     local texture = Xreal.GetCameraTexture()
     if texture ~= nil then
         self:SetTexture(texture)
-        self:SetVisible(true)
+        self:SetOpacity(255)
         self.shown = true
-        return
-    end
-
-    if self.AskGlassesToStart and not self.asked and Xreal.IsTracking() then
-        self.waited = self.waited + deltaTime
-        if self.waited > WAIT_BEFORE_ASKING then
-            self.asked = true
-            Xreal.RequestCameraStart()
-        end
     end
 end
 
 function XrealCameraView:Stop()
-    if Xreal ~= nil then
+    if Xreal == nil then
+        return
+    end
+    if self.usingColour then
+        Xreal.StopColorCamera()
+    else
         Xreal.StopCamera()
     end
 end

@@ -47,7 +47,7 @@ function XrealStatus:Tick(deltaTime)
 
     if self.ShowCamera then
         line = line .. "\n" .. string.format(
-            "Camera: %s   %d frames/s", Xreal.GetCameraStatus(), Xreal.GetCameraFrameRate())
+            "Camera: %s   %d frames/s", Xreal.GetColorCameraStatus(), Xreal.GetColorCameraFrameRate())
         line = line .. "\nRequests: " .. Xreal.GetControlStatus()
     end
 

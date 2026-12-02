@@ -11,6 +11,7 @@
 //   10  n   body
 //
 // Request bodies:   18 00              read a value
+//                   1a 00              do something that takes no value
 //                   1a 02 08 <value>   set a number
 // Reply bodies:     22 00              done, or the value 0
 //                   22 02 10 <value>   a number
@@ -34,6 +35,8 @@ namespace Xreal
         kSetBrightness = 0x271C,   // 10012, 0 to 9
         kCameraCreate = 0x273F,    // 10047, sent before kCameraStart
         kCameraStart = 0x2745,     // 10053, asks for the tracking camera's picture
+        kColorCameraStop = 0x2782,  // 10114
+        kColorCameraStart = 0x2781, // 10113, starts HEVC video on port 52995
         kGetEdidIndex = 0x275E,    // 10078, which picture format the glasses are offering
         kGetInputMode = 0x2821,    // 10273
         kSetInputMode = 0x2822,    // 10274, 0 = 2D, 1 = Full SBS

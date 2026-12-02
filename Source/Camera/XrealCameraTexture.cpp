@@ -1,6 +1,7 @@
 #include "Camera/XrealCameraTexture.h"
 
 #include "Camera/XrealCamera.h"
+#include "Camera/XrealColorCamera.h"
 
 #include "AssetManager.h"
 #include "AssetRef.h"
@@ -23,7 +24,8 @@ namespace XrealCameraTexture
 {
     void Update()
     {
-        if (!XrealCamera::IsStarted())
+        const bool colour = XrealColorCamera::IsStarted();
+        if (!colour && !XrealCamera::IsStarted())
         {
             // Nothing is listening, so nothing should be holding a texture either.
             if (sFrameIndex != 0)
@@ -35,7 +37,9 @@ namespace XrealCameraTexture
 
         uint32_t width = 0;
         uint32_t height = 0;
-        const uint64_t index = XrealCamera::GetFrame(sFrameIndex, sPixels, width, height);
+        const uint64_t index = colour
+            ? XrealColorCamera::GetFrame(sFrameIndex, sPixels, width, height)
+            : XrealCamera::GetFrame(sFrameIndex, sPixels, width, height);
         if (index == sFrameIndex || width == 0 || height == 0)
         {
             return;

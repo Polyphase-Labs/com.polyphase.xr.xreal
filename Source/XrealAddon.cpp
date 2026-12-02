@@ -12,6 +12,7 @@
 #include "Tracking/XrealLink.h"
 #include "Control/XrealControl.h"
 #include "Camera/XrealCamera.h"
+#include "Camera/XrealColorCamera.h"
 #include "Camera/XrealCameraTexture.h"
 #include "Nodes/XrealHead3D.h"
 
@@ -40,6 +41,7 @@ static void OnUnload()
 {
     // The background threads run code from this module, so they have to be gone before the
     // editor unloads the module for a hot reload.
+    XrealColorCamera::Stop();
     XrealCamera::Stop();
     XrealCameraTexture::Release();
     XrealControl::Shutdown();

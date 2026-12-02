@@ -20,7 +20,9 @@ namespace
 {
     const unsigned short kControlPort = 52999;
     const int kConnectTimeoutMs = 1500;
-    const int kReadTimeoutMs = 500;
+    // Short, because the same read is used to notice the glasses' own unprompted messages
+    // between requests.
+    const int kReadTimeoutMs = 100;
     const int kReplyTimeoutMs = 2500;
     // After a mode change the glasses drop the picture and refuse requests for a moment.
     const int kSettleAfterModeChangeMs = 3000;
@@ -43,6 +45,22 @@ namespace
     std::atomic<int> sEdidIndex(-1);
     std::atomic<int> sBrightness(-1);
     uint32_t sNextTransaction = 1;
+
+    // The connection stays open between requests. The glasses tie some things to the
+    // connection that asked for them: the camera stops sending a moment after the connection
+    // that started it closes. Only the control thread touches these.
+    XrealNet::Socket sSocket = XrealNet::kNoSocket;
+    std::string sSocketHost;
+
+    void CloseConnection()
+    {
+        if (sSocket != XrealNet::kNoSocket)
+        {
+            XrealNet::Close(sSocket);
+            sSocket = XrealNet::kNoSocket;
+        }
+        sSocketHost.clear();
+    }
 
     void SetStatus(const std::string& status)
     {
@@ -67,6 +85,8 @@ namespace
         case Xreal::kSetInputMode:  return "set 3D mode";
         case Xreal::kCameraCreate:  return "prepare the camera";
         case Xreal::kCameraStart:   return "start the camera";
+        case Xreal::kColorCameraStart: return "start the colour camera";
+        case Xreal::kColorCameraStop:  return "stop the colour camera";
         default:                    return "request";
         }
     }
@@ -137,17 +157,34 @@ namespace
             return;
         }
 
-        std::string reason;
-        const XrealNet::Socket socket = XrealNet::Connect(host.c_str(), kControlPort, kConnectTimeoutMs, kReadTimeoutMs, reason);
-        if (socket == XrealNet::kNoSocket)
+        if (sSocket != XrealNet::kNoSocket && sSocketHost != host)
         {
-            SetStatus("Could not reach the glasses' control port");
-            return;
+            CloseConnection();
         }
 
         Xreal::ControlReply reply;
-        const bool answered = Exchange(socket, request, reply);
-        XrealNet::Close(socket);
+        bool answered = false;
+        // Two tries: a connection left open from earlier may have gone stale without notice.
+        for (int attempt = 0; attempt < 2 && !answered && sRunning.load(); ++attempt)
+        {
+            if (sSocket == XrealNet::kNoSocket)
+            {
+                std::string reason;
+                sSocket = XrealNet::Connect(host.c_str(), kControlPort, kConnectTimeoutMs, kReadTimeoutMs, reason);
+                if (sSocket == XrealNet::kNoSocket)
+                {
+                    SetStatus("Could not reach the glasses' control port");
+                    return;
+                }
+                sSocketHost = host;
+            }
+
+            answered = Exchange(sSocket, request, reply);
+            if (!answered)
+            {
+                CloseConnection();
+            }
+        }
 
         if (!answered)
         {
@@ -183,18 +220,39 @@ namespace
         while (sRunning.load())
         {
             Request request;
+            bool haveRequest = false;
             {
                 std::unique_lock<std::mutex> lock(sMutex);
-                sWake.wait(lock, [] { return !sQueue.empty() || !sRunning.load(); });
+                sWake.wait_for(lock, std::chrono::milliseconds(200), [] { return !sQueue.empty() || !sRunning.load(); });
                 if (!sRunning.load())
                 {
-                    return;
+                    break;
                 }
-                request = sQueue.front();
-                sQueue.pop_front();
+                if (!sQueue.empty())
+                {
+                    request = sQueue.front();
+                    sQueue.pop_front();
+                    haveRequest = true;
+                }
             }
-            Handle(request);
+
+            if (haveRequest)
+            {
+                Handle(request);
+            }
+            else if (sSocket != XrealNet::kNoSocket)
+            {
+                // Nothing to send. Read and discard whatever the glasses have sent unprompted,
+                // and notice if they have gone.
+                uint8_t scratch[2048];
+                const int received = XrealNet::Receive(sSocket, scratch, int(sizeof(scratch)));
+                if (received == 0 || XrealLink::GetHost() != sSocketHost)
+                {
+                    CloseConnection();
+                }
+            }
         }
+        CloseConnection();
     }
 
     void Enqueue(uint16_t message, bool hasValue, uint32_t value)
@@ -260,6 +318,19 @@ namespace XrealControl
         Enqueue(Xreal::kCameraStart, false, 0);
     }
 
+    void RequestColorCamera(bool on)
+    {
+        // A stop first, even when starting. If the camera was left running, joining its video
+        // partway through gives the decoder nothing it can begin from; stopping and starting
+        // makes the glasses send a fresh beginning. The glasses refuse a stop when nothing is
+        // running, which does no harm.
+        Enqueue(Xreal::kColorCameraStop, false, 0);
+        if (on)
+        {
+            Enqueue(Xreal::kColorCameraStart, false, 0);
+        }
+    }
+
     std::string GetStatus()
     {
         std::lock_guard<std::mutex> lock(sMutex);
@@ -294,6 +365,7 @@ namespace XrealControl
     void SetFullSbs(bool) {}
     void SetBrightness(int) {}
     void RequestCameraStart() {}
+    void RequestColorCamera(bool) {}
     std::string GetStatus() { return "XREAL glasses are not supported on this platform"; }
     void Shutdown() {}
 }

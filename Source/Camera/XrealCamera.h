@@ -24,6 +24,11 @@ namespace XrealCamera
     // Returns the new frame's index, or lastIndex when there is nothing new. Indexes start at 1.
     uint64_t GetFrame(uint64_t lastIndex, std::vector<uint8_t>& outRgba, uint32_t& outWidth, uint32_t& outHeight);
 
+    // The camera sits sideways in the glasses, so its picture has to be turned to be upright.
+    // Quarter turns clockwise, 0 to 3. The default, 1, suits a 1S with the XREAL Eye.
+    void SetQuarterTurns(int turns);
+    int GetQuarterTurns();
+
     // Frames received in the last full second.
     int GetFrameRate();
 

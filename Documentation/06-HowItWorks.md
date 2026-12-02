@@ -89,7 +89,7 @@ The glasses understand a long list of requests. Some of them restart the
 glasses, wipe their storage or begin a firmware update, and a wrong value for
 the picture format has restarted at least one other XREAL model. So the addon
 keeps an allow-list, `Xreal::IsAllowed`, and everything is checked against it
-immediately before sending. It contains four requests:
+immediately before sending. It contains these requests:
 
 | Request | Values |
 |---|---|
@@ -97,8 +97,10 @@ immediately before sending. It contains four requests:
 | Read the picture format | |
 | Set the 3D mode | 0 (2D) or 1 (Full SBS) |
 | Set brightness | 0 to 9 |
+| Start and stop the colour camera | |
+| Prepare and start the tracking camera | |
 
-All four were confirmed on a 1S by other people before they were added. To add
+All of them were confirmed on a 1S by other people before they were added. To add
 one, add it to the list, add a test, and try it on your own glasses first.
 
 `XrealControl.cpp` owns a background thread with a queue. Each request opens a
@@ -126,8 +128,9 @@ Source/
     XrealNet.h/.cpp           sockets, the same on every platform
     XrealNetwork_Android.cpp  finds the glasses' network on Android
   Camera/
-    XrealCameraProtocol.h/.cpp   finds picture frames in the camera stream
-    XrealCamera.h/.cpp           the camera connection and its thread
+    XrealColorCamera.h/.cpp      the colour camera: video in, decoded pictures out (Android)
+    XrealCameraProtocol.h/.cpp   finds picture frames in the tracking camera's stream
+    XrealCamera.h/.cpp           the tracking camera's connection and its thread
     XrealCameraTexture.h/.cpp    keeps an engine Texture showing the newest frame
   Control/
     XrealControlProtocol.h/.cpp  builds requests, reads replies, the allow-list

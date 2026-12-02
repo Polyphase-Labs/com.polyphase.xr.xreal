@@ -29,6 +29,7 @@ namespace
     std::thread sThread;
     std::atomic<bool> sRunning(false);
     std::atomic<int> sFrameRate(0);
+    std::atomic<int> sQuarterTurns(1);
 
     void SetStatus(const std::string& status)
     {
@@ -212,19 +213,47 @@ namespace XrealCamera
             return lastIndex;
         }
 
-        outWidth = sFrame.mWidth;
-        outHeight = sFrame.mHeight;
-        const size_t pixels = sFrame.mGrey.size();
-        outRgba.resize(pixels * 4);
-        for (size_t i = 0; i < pixels; ++i)
+        const uint32_t srcWidth = sFrame.mWidth;
+        const uint32_t srcHeight = sFrame.mHeight;
+        const int turns = sQuarterTurns.load() & 3;
+        const bool sideways = (turns & 1) != 0;
+        outWidth = sideways ? srcHeight : srcWidth;
+        outHeight = sideways ? srcWidth : srcHeight;
+        outRgba.resize(size_t(outWidth) * outHeight * 4);
+
+        for (uint32_t y = 0; y < outHeight; ++y)
         {
-            const uint8_t grey = sFrame.mGrey[i];
-            outRgba[i * 4 + 0] = grey;
-            outRgba[i * 4 + 1] = grey;
-            outRgba[i * 4 + 2] = grey;
-            outRgba[i * 4 + 3] = 255;
+            for (uint32_t x = 0; x < outWidth; ++x)
+            {
+                // Where this output pixel comes from in the picture as the glasses sent it.
+                uint32_t sx = x;
+                uint32_t sy = y;
+                switch (turns)
+                {
+                case 1: sx = y;                 sy = srcHeight - 1 - x; break;
+                case 2: sx = srcWidth - 1 - x;  sy = srcHeight - 1 - y; break;
+                case 3: sx = srcWidth - 1 - y;  sy = x;                 break;
+                default: break;
+                }
+                const uint8_t grey = sFrame.mGrey[size_t(sy) * srcWidth + sx];
+                uint8_t* out = outRgba.data() + (size_t(y) * outWidth + x) * 4;
+                out[0] = grey;
+                out[1] = grey;
+                out[2] = grey;
+                out[3] = 255;
+            }
         }
         return sFrameIndex;
+    }
+
+    void SetQuarterTurns(int turns)
+    {
+        sQuarterTurns.store(turns & 3);
+    }
+
+    int GetQuarterTurns()
+    {
+        return sQuarterTurns.load();
     }
 
     int GetFrameRate()
@@ -247,6 +276,8 @@ namespace XrealCamera
     void Stop() {}
     bool IsStarted() { return false; }
     uint64_t GetFrame(uint64_t lastIndex, std::vector<uint8_t>&, uint32_t&, uint32_t&) { return lastIndex; }
+    void SetQuarterTurns(int) {}
+    int GetQuarterTurns() { return 0; }
     int GetFrameRate() { return 0; }
     std::string GetStatus() { return "XREAL glasses are not supported on this platform"; }
 }

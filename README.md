@@ -62,13 +62,12 @@ More in [Documentation/03-Stereo3D.md](Documentation/03-Stereo3D.md).
 
 ## The camera
 
-With the XREAL Eye attached, the glasses' small greyscale tracking camera can be
-shown in a scene. Put a `Quad` widget in your UI and attach
+With the XREAL Eye attached, its colour camera can be shown in a scene: 1280x720
+video at about 30 frames a second. Put a `Quad` widget in your UI and attach
 `Packages/com.polyphase.xr.xreal/XrealCameraView` to it.
 
-It is experimental and has not been tried on real glasses yet. The picture only
-arrives while the glasses are in their own Anchor mode. See
-[Documentation/07-Camera.md](Documentation/07-Camera.md).
+This works on Android, tested on a 1S with a Pixel 10 Pro XL. It is not available
+in the editor yet. See [Documentation/07-Camera.md](Documentation/07-Camera.md).
 
 ## Ready-made scripts
 

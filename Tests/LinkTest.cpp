@@ -91,6 +91,7 @@ int main()
         uint32_t width = 0;
         uint32_t height = 0;
         CHECK(XrealCamera::GetFrame(0, rgba, width, height) == 0);
+        XrealCamera::SetQuarterTurns(0);
         XrealCamera::Start();
         uint64_t index = 0;
         for (int i = 0; i < 50 && index == 0; ++i)
@@ -113,6 +114,20 @@ int main()
         printf("camera: %s, %d frames a second\n", XrealCamera::GetStatus().c_str(), fps);
         CHECK(fps >= 10 && fps <= 20);
         CHECK(XrealCamera::GetFrame(index, rgba, width, height) > index);
+
+        // A quarter turn swaps the sides, and what was the bottom-left corner is now top-left.
+        std::vector<uint8_t> turned;
+        uint32_t turnedWidth = 0;
+        uint32_t turnedHeight = 0;
+        XrealCamera::SetQuarterTurns(1);
+        CHECK(XrealCamera::GetFrame(0, turned, turnedWidth, turnedHeight) > 0);
+        CHECK(turnedWidth == 378 && turnedHeight == 504);
+        // Along the turned picture's top row the source is being read up a column, so the
+        // grey level falls by one per pixel.
+        if (turned.size() == size_t(378) * 504 * 4)
+        {
+            CHECK(uint8_t(turned[0] - turned[4]) == 1);
+        }
         XrealCamera::Stop();
     }
 

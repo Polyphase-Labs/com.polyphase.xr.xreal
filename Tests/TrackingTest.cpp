@@ -268,6 +268,12 @@ static void TestControlRequestsMatchTheGlasses()
     CHECK(built.size() == sizeof(setSbs));
     CHECK(built.size() == sizeof(setSbs) && memcmp(built.data(), setSbs, sizeof(setSbs)) == 0);
 
+    // The colour camera's start, as sent by a client known to work on a 1S.
+    const uint8_t colourStart[] = { 0x27, 0x81, 0x00, 0x00, 0x00, 0x06, 0x80, 0x00, 0x00, 0x02, 0x1a, 0x00 };
+    const std::vector<uint8_t> colour = BuildRequest(kColorCameraStart, 2, false, 0);
+    CHECK(colour.size() == sizeof(colourStart) && memcmp(colour.data(), colourStart, sizeof(colourStart)) == 0);
+    CHECK(IsAllowed(kColorCameraStart, false, 0) && IsAllowed(kColorCameraStop, false, 0));
+
     const uint8_t getMode[] = { 0x28, 0x21, 0x00, 0x00, 0x00, 0x06, 0x80, 0x00, 0x00, 0x01, 0x18, 0x00 };
     const std::vector<uint8_t> getter = BuildRequest(kGetInputMode, 1, false, 0);
     CHECK(getter.size() == sizeof(getMode) && memcmp(getter.data(), getMode, sizeof(getMode)) == 0);

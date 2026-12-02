@@ -37,6 +37,9 @@ namespace XrealControl
     // here is permanent: unplugging the glasses puts them back as they were.
     void RequestCameraStart();
 
+    // Starts or stops the colour camera's video.
+    void RequestColorCamera(bool on);
+
     // One line saying how the last request went.
     std::string GetStatus();
 

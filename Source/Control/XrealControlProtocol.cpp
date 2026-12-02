@@ -83,6 +83,8 @@ namespace Xreal
         case kGetInputMode:
         case kCameraCreate:
         case kCameraStart:
+        case kColorCameraStart:
+        case kColorCameraStop:
             return !hasValue;
         case kSetBrightness:
             return hasValue && value <= 9;
@@ -104,6 +106,12 @@ namespace Xreal
             body.push_back(0x1A);
             body.push_back(uint8_t(number.size()));
             body.insert(body.end(), number.begin(), number.end());
+        }
+        else if (message == kColorCameraStart || message == kColorCameraStop)
+        {
+            // These two are only answered in the "do it, no value" form.
+            body.push_back(0x1A);
+            body.push_back(0x00);
         }
         else
         {

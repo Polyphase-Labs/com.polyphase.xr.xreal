@@ -69,6 +69,17 @@ struct XrealHead3D_Lua
 //   Xreal.GetCameraTexture()     a Texture, or nil until the first frame arrives
 //   Xreal.GetCameraFrameRate()   frames in the last second
 //   Xreal.GetCameraStatus()      what the camera connection is doing
+//   Xreal.SetCameraTurns(n)      quarter turns clockwise to make the picture upright; 1 by default
+//
+// The XREAL Eye's colour camera, 1280x720 video. Android only for now. It shows up through
+// the same Xreal.GetCameraTexture():
+//
+//   Xreal.HasColorCamera()       false where it cannot be decoded
+//   Xreal.StartColorCamera()
+//   Xreal.StopColorCamera()
+//   Xreal.GetColorCameraStatus()
+//   Xreal.GetColorCameraFrameRate()
+//   Xreal.SetColorCameraShrink(n)   hand out every nth pixel each way; 2 by default
 //   Xreal.RequestCameraStart()   ask the glasses to start the camera. Experimental: see
 //                                XrealControl.h for what is known to go wrong
 struct Xreal_Lua
@@ -102,6 +113,13 @@ struct Xreal_Lua
     static int GetCameraFrameRate(lua_State* L);
     static int GetCameraStatus(lua_State* L);
     static int RequestCameraStart(lua_State* L);
+    static int SetCameraTurns(lua_State* L);
+    static int HasColorCamera(lua_State* L);
+    static int StartColorCamera(lua_State* L);
+    static int StopColorCamera(lua_State* L);
+    static int GetColorCameraStatus(lua_State* L);
+    static int GetColorCameraFrameRate(lua_State* L);
+    static int SetColorCameraShrink(lua_State* L);
 
     static void Bind();
 };

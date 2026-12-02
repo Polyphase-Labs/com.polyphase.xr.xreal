@@ -4,6 +4,7 @@
 #include "Stereo/XrealStereo.h"
 #include "Control/XrealControl.h"
 #include "Camera/XrealCamera.h"
+#include "Camera/XrealColorCamera.h"
 #include "Camera/XrealCameraTexture.h"
 
 #include "LuaBindings/Asset_Lua.h"
@@ -243,6 +244,50 @@ int Xreal_Lua::RequestCameraStart(lua_State* /*L*/)
     return 0;
 }
 
+int Xreal_Lua::SetCameraTurns(lua_State* L)
+{
+    XrealCamera::SetQuarterTurns(int(luaL_checkinteger(L, 1)));
+    return 0;
+}
+
+int Xreal_Lua::HasColorCamera(lua_State* L)
+{
+    lua_pushboolean(L, XrealColorCamera::IsSupported() ? 1 : 0);
+    return 1;
+}
+
+int Xreal_Lua::StartColorCamera(lua_State* /*L*/)
+{
+    XrealColorCamera::Start();
+    return 0;
+}
+
+int Xreal_Lua::StopColorCamera(lua_State* /*L*/)
+{
+    XrealColorCamera::Stop();
+    // As with the other camera, the texture must not outlive what feeds it.
+    XrealCameraTexture::Release();
+    return 0;
+}
+
+int Xreal_Lua::GetColorCameraStatus(lua_State* L)
+{
+    lua_pushstring(L, XrealColorCamera::GetStatus().c_str());
+    return 1;
+}
+
+int Xreal_Lua::GetColorCameraFrameRate(lua_State* L)
+{
+    lua_pushinteger(L, lua_Integer(XrealColorCamera::GetFrameRate()));
+    return 1;
+}
+
+int Xreal_Lua::SetColorCameraShrink(lua_State* L)
+{
+    XrealColorCamera::SetShrink(int(luaL_checkinteger(L, 1)));
+    return 0;
+}
+
 void Xreal_Lua::Bind()
 {
     lua_State* L = GetLua();
@@ -280,6 +325,13 @@ void Xreal_Lua::Bind()
     REGISTER_TABLE_FUNC(L, tableIdx, GetCameraFrameRate);
     REGISTER_TABLE_FUNC(L, tableIdx, GetCameraStatus);
     REGISTER_TABLE_FUNC(L, tableIdx, RequestCameraStart);
+    REGISTER_TABLE_FUNC(L, tableIdx, SetCameraTurns);
+    REGISTER_TABLE_FUNC(L, tableIdx, HasColorCamera);
+    REGISTER_TABLE_FUNC(L, tableIdx, StartColorCamera);
+    REGISTER_TABLE_FUNC(L, tableIdx, StopColorCamera);
+    REGISTER_TABLE_FUNC(L, tableIdx, GetColorCameraStatus);
+    REGISTER_TABLE_FUNC(L, tableIdx, GetColorCameraFrameRate);
+    REGISTER_TABLE_FUNC(L, tableIdx, SetColorCameraShrink);
 
     lua_setglobal(L, "Xreal");
     OCT_ASSERT(lua_gettop(L) == startTop);
